@@ -15,6 +15,8 @@ import { LaserTag } from "@/components/lasertag/LaserTag";
 import { LaserTagHud } from "@/components/lasertag/LaserTagHud";
 import FloodHud from "@/components/world/FloodHud";
 import { MinecraftViewport } from "./MinecraftViewport";
+import { useThemeStore } from "@/components/world/themeStore";
+import { TouchControls, useTouchScreen } from "./TouchControls";
 import { MiniMap } from "./MiniMap";
 import { MODES } from "./modes";
 import { usePlayground } from "./playground-context";
@@ -60,8 +62,13 @@ export function ModelStage() {
     zoomIn,
     zoomOut,
   } = usePlayground();
-  const config = MODES[mode];
   const control = useControlMode();
+  const touch = useTouchScreen();
+  useEffect(() => {
+    if (matchMedia("(pointer: coarse)").matches) useThemeStore.getState().setFast(true);
+  }, []);
+  const drive = touch && (control === "pointerlock" || control === "keyboard");
+  const config = MODES[mode];
   const [pointerLocked, setPointerLocked] = useState(false);
 
   useEffect(() => {
@@ -77,6 +84,7 @@ export function ModelStage() {
   return (
     <section
       ref={stageRef}
+      data-expanded={fullscreen}
       className="model-stage"
       aria-label="Interactive architectural model"
     >
@@ -99,7 +107,8 @@ export function ModelStage() {
             type="button"
             className="round-action"
             aria-label={fullscreen ? "Exit fullscreen" : "Enter fullscreen"}
-            title="Fullscreen"
+            aria-pressed={fullscreen}
+            title={fullscreen ? "Exit fullscreen" : "Enter fullscreen"}
             onClick={toggleFullscreen}
           >
             {fullscreen ? <ExitFullscreenIcon /> : <FullscreenIcon />}
@@ -120,6 +129,7 @@ export function ModelStage() {
           fov={fov}
           sceneEpoch={sceneEpoch}
           onPlay={markSpun}
+          touch={touch}
         >
           {mode === "lasertag" ? <LaserTag /> : null}
           {/* The hunt is Treasure Hunt's, not the whole playground's: the
@@ -135,22 +145,23 @@ export function ModelStage() {
         {/* Keyboard mode never takes the lock, but the centre of the screen is
             still where the arrow keys aim, so it needs the reticle just as
             much. */}
-        {pointerLocked || control === "keyboard" ? (
+        {drive ? <TouchControls key={mode} laser={mode === "lasertag"} onPlay={markSpun} /> : null}
+        {drive || pointerLocked || control === "keyboard" ? (
           <div className="crosshair" aria-hidden />
         ) : null}
         {mode === "lasertag" ? <LaserTagHud /> : null}
         {/* Water depth, breath and the drowned card. Only in the race: every
             other mode runs creative, where the flood is frozen and there is
             nothing for this to report. */}
-        {mode === "race" ? <FloodHud /> : null}
+        {mode === "race" ? <FloodHud className="world-hud-water" /> : null}
 
         <div className={`orbit-hint${spun ? " hidden" : ""}`}>
-          <span>↔</span> {lookHint(control, mode)}
+          <span>↔</span> {drive ? "Drag to look · Pad to walk" : lookHint(control, mode)}
         </div>
 
         {/* No 🛠 Creative button: the activity rail owns creative mode now. */}
         <ThemeHud
-          className="top-4 left-4 right-auto items-start"
+          className="stage-themes top-4 left-4 right-auto items-start"
           creativeToggle={false}
         />
 
@@ -175,10 +186,9 @@ export function ModelStage() {
           <TreasureHud className="world-hud-stars" />
         ) : null}
         <PowerupHud />
-        <FloodHud className="world-hud-water" />
         {/* top-14 rather than the default top-4: the orbit hint owns the top
             centre of this viewport. */}
-        <SketchToWorld modeStripClassName="top-14 z-20" />
+        <SketchToWorld playground={mode === "sketch" ? "sketch" : "play"} modeStripClassName="top-14 z-20" />
         <PaletteHUD />
 
         <SketchOverlay />

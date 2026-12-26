@@ -36,7 +36,7 @@ type GLTFResult = GLTF & {
  * other surface here now is.
  */
 export default function Axe(props: ThreeElements["group"]) {
-  const { nodes } = useGLTF(axeModel) as unknown as GLTFResult;
+  const { nodes } = useGLTF(axeModel, "/draco/") as unknown as GLTFResult;
   return (
     <group dispose={null} {...props}>
       <group rotation={[0, Math.PI / 1.8, -0.3]} scale={0.5}>
@@ -63,4 +63,4 @@ export default function Axe(props: ThreeElements["group"]) {
   );
 }
 
-useGLTF.preload(axeModel);
+useGLTF.preload(axeModel, "/draco/");

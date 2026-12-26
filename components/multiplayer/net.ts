@@ -52,7 +52,23 @@ const WORLD_ROOM_ID = "make-revit-fun-again:world";
  */
 const PRESENCE_INTERVAL_MS = 100;
 
-type WorldRoom = ReturnType<typeof db.core.joinRoom<"world">>;
+function joinWorld() {
+  if (!db) return null;
+  return db.core.joinRoom("world", WORLD_ROOM_ID, {
+    // `armed` is included so a reconnect mid-round does not hand the player a
+    // window of being unshootable. It is NOT reset here: <LaserTag/> owns the
+    // flag and its unmount clears it, so a value surviving a reconnect is a
+    // player who is genuinely still in a round. Clearing it here would also
+    // race the mode's own mount effect and could strand a live round unarmed.
+    //
+    // `name` reads whatever this tab already has — "" until the join modal
+    // resolves, since JoinModal hydrates before this ever runs. `publishSelf`
+    // below re-sends it on every tick, so a name chosen a moment after this
+    // fires reaches everyone within one presence interval regardless.
+    initialPresence: { color: selfColor, armed: selfArmed, name: usePlayerIdentity.getState().name },
+  });
+}
+type WorldRoom = NonNullable<ReturnType<typeof joinWorld>>;
 
 let room: WorldRoom | null = null;
 let lastPublishAt = 0;
@@ -128,19 +144,8 @@ export function connectWorldRoom(
   // coordinates, so other clients simply do not draw this tab until its first
   // real position arrives (within PRESENCE_INTERVAL_MS). Publishing a
   // placeholder here would flash every new player's avatar at the world origin.
-  const joined = db.core.joinRoom("world", WORLD_ROOM_ID, {
-    // `armed` is included so a reconnect mid-round does not hand the player a
-    // window of being unshootable. It is NOT reset here: <LaserTag/> owns the
-    // flag and its unmount clears it, so a value surviving a reconnect is a
-    // player who is genuinely still in a round. Clearing it here would also
-    // race the mode's own mount effect and could strand a live round unarmed.
-    //
-    // `name` reads whatever this tab already has — "" until the join modal
-    // resolves, since JoinModal hydrates before this ever runs. `publishSelf`
-    // below re-sends it on every tick, so a name chosen a moment after this
-    // fires reaches everyone within one presence interval regardless.
-    initialPresence: { color: selfColor, armed: selfArmed, name: usePlayerIdentity.getState().name },
-  });
+  const joined = joinWorld();
+  if (!joined) return () => {};
   room = joined;
   lastPublishAt = 0;
 

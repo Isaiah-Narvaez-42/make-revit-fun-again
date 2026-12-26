@@ -13,7 +13,7 @@ function CameraFov({ fov }: { fov: number }) {
 
   useLayoutEffect(() => {
     if (!("fov" in camera)) return;
-    camera.fov = fov;
+    Object.assign(camera, { fov });
     camera.updateProjectionMatrix();
   }, [camera, fov]);
 
@@ -24,10 +24,12 @@ export function MinecraftViewport({
   fov,
   sceneEpoch,
   onPlay,
+  touch,
   children,
 }: {
   fov: number;
   sceneEpoch: number;
+  touch: boolean;
   onPlay: () => void;
   /** Per-mode scene add-on. Deliberately not part of `key` — mounting one
    *  should reconcile inside the live canvas, not reload the model. */
@@ -38,6 +40,7 @@ export function MinecraftViewport({
       <MinecraftControls>
         <SceneCanvas
           key={sceneEpoch}
+          dpr={[1, touch ? 1.25 : 2]}
           camera={{ fov, position: [0, 10, 0] }}
         >
           <CameraFov fov={fov} />

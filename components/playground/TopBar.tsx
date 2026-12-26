@@ -12,8 +12,6 @@ export function TopBar() {
     toggleSound,
     setMode,
     showToast,
-    connection,
-    connectionText,
   } = usePlayground();
   const buildings = useBuildingStore((s) => s.buildings);
   const activeId = useBuildingStore((s) => s.activeId);
@@ -51,12 +49,11 @@ export function TopBar() {
 
   return (
     <header className="topbar">
-      <a
+      <button
         className="brand"
-        href="/"
+        type="button"
         aria-label="B I M Blocks home"
-        onClick={(event) => {
-          event.preventDefault();
+        onClick={() => {
           setMode("explore", true);
         }}
       >
@@ -69,7 +66,7 @@ export function TopBar() {
           <strong >B I M</strong>
           <em>BLOCKS</em>
         </span>
-      </a>
+      </button>
 
       {/* Centre column. Two separate controls — one adds a building, the other
           chooses between them — but they share this cell, because the header
@@ -85,7 +82,9 @@ export function TopBar() {
           disabled={busy}
           onClick={() => fileRef.current?.click()}
         >
-          <span aria-hidden="true">↥</span>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+            <path d="M12 16V3m-5 5 5-5 5 5M4 14v6h16v-6" />
+          </svg>
           <span>{busy ? "Reading\u2026" : "Upload building"}</span>
         </button>
         <input
@@ -109,8 +108,8 @@ export function TopBar() {
         <span className="model-copy">
           <strong>{active ? active.name : "No building"}</strong>
           <small>
-            <i className={connection === "live" ? undefined : connection} />
-            <span>{connectionText}</span>
+            <i />
+            <span>{active?.origin === "upload" ? "On this device" : "Built-in model"}</span>
           </small>
         </span>
         <button

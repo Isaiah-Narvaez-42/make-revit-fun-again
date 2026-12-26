@@ -3,6 +3,8 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "predev": "node scripts/prepare-draco.mjs",
+    "prebuild": "node scripts/prepare-draco.mjs",
     "dev": "next dev",
     "build": "next build",
     "start": "next start",

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { db, type WorldDatabase } from "@/lib/db";
 import { ControlBar } from "@/components/ControlBar";
 import { ModeStrip } from "@/components/ModeStrip";
 import { toolsEnabled } from "@/components/world/sketchTools";
@@ -70,20 +71,26 @@ function resolveGenerateFn(mode: CreationMode): Generate {
  * `modeStripClassName` is forwarded to <ModeStrip/>, whose absolute offsets are
  * resolved against the host's positioning context. See ModeStrip's own note.
  */
+function SharedGallery({ database }: { database: WorldDatabase }) {
+  useSharedCreations(database);
+  return null;
+}
+
 export function SketchToWorld({
+  playground,
   modeStripClassName,
 }: {
+  playground?: "sketch" | "play";
   modeStripClassName?: string;
 } = {}) {
-  // Shared gallery: every machine at the booth sees every creation, and this
-  // machine publishes its own. Replaces the localStorage layer rather than
-  // sitting beside it — two sources of truth would mean deciding which wins on
-  // every reload. See useSharedCreations for the reasoning.
-  useSharedCreations();
-
   const [open, setOpen] = useState(false);
   /** Most recent generation failure, surfaced in the world and auto-dismissed. */
   const [lastError, setLastError] = useState<string | null>(null);
+
+  const openSketch = useCallback(() => {
+    setLastError(null);
+    setOpen(true);
+  }, []);
 
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
@@ -95,11 +102,11 @@ export function SketchToWorld({
       // the other half of Sketch-to-3D, so it belongs to the same mode rather
       // than being reachable from the treasure hunt or a laser tag round.
       if (!toolsEnabled()) return;
-      setOpen(true);
+      openSketch();
     }
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [open]);
+  }, [open, openSketch]);
 
   // Escape releases pointer lock natively, without going through our code.
   // While the overlay is open the pointer is already unlocked (we did that
@@ -134,9 +141,6 @@ export function SketchToWorld({
     return () => clearTimeout(timer);
   }, [lastError]);
 
-  useEffect(() => {
-    if (open) setLastError(null);
-  }, [open]);
 
   const handleCancel = useCallback(() => setOpen(false), []);
 
@@ -203,6 +207,7 @@ export function SketchToWorld({
 
   return (
     <>
+      {db && <SharedGallery database={db} />}
       {lastError && (
         <div className="pointer-events-none absolute top-24 left-1/2 z-50 -translate-x-1/2 rounded-full bg-red-600/90 px-5 py-2 text-sm font-semibold text-white shadow-lg backdrop-blur-sm">
           {lastError}
@@ -219,7 +224,9 @@ export function SketchToWorld({
           {/* The bar's `E` button and the `E` key are the same entry point, so
               they share this one setter rather than the bar reaching into the
               overlay state itself. */}
-          <ControlBar onCreate={() => setOpen(true)} />
+          {playground === "sketch" ? (
+            <button type="button" className="make-sketch" onClick={openSketch}>Make</button>
+          ) : !playground ? <ControlBar onCreate={openSketch} /> : null}
         </>
       )}
       <SketchOverlay open={open} onCancel={handleCancel} onSubmit={handleSubmit} />

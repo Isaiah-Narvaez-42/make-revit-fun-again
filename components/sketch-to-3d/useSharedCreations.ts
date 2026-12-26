@@ -14,7 +14,7 @@
  */
 
 import { useEffect, useMemo, useRef } from "react";
-import { db } from "@/lib/db";
+import type { WorldDatabase } from "@/lib/db";
 import { creationStore } from "./core/creationStore";
 import { assetUrlOf, fromRow, getDeviceId, toRow } from "./core/remoteCreations";
 import type { Creation } from "./core/types";
@@ -35,7 +35,7 @@ const GALLERY_LIMIT = 8;
  */
 const TRANSFORM_WRITE_DELAY_MS = 200;
 
-export function useSharedCreations(): void {
+export function useSharedCreations(db: WorldDatabase): void {
   const deviceId = useMemo(() => getDeviceId(), []);
   const { data } = db.useQuery({ creations: {} });
 
@@ -98,6 +98,7 @@ export function useSharedCreations(): void {
 
   // --- outbound: transform edits sync back ----------------------------------
   useEffect(() => {
+    const timers = writeTimers.current;
     const syncTransforms = (creations: Creation[]) => {
       for (const creation of creations) {
         // Only things already in the gallery; brand-new ones are handled by the
@@ -110,11 +111,11 @@ export function useSharedCreations(): void {
 
         // Restart the timer on every change, so a drag writes once when it
         // stops rather than 60 times a second while it moves.
-        clearTimeout(writeTimers.current.get(creation.id));
-        writeTimers.current.set(
+        clearTimeout(timers.get(creation.id));
+        timers.set(
           creation.id,
           setTimeout(() => {
-            writeTimers.current.delete(creation.id);
+            timers.delete(creation.id);
             db.transact(db.tx.creations[creation.id].update({ transform: encoded }))
               .then(() => {
                 // Only stop suppressing the server's copy once ours has landed.
@@ -136,10 +137,10 @@ export function useSharedCreations(): void {
 
     return () => {
       unsubscribe();
-      for (const timer of writeTimers.current.values()) clearTimeout(timer);
-      writeTimers.current.clear();
+      for (const timer of timers.values()) clearTimeout(timer);
+      timers.clear();
     };
-  }, []);
+  }, [db]);
 
   // --- outbound: finished creations join the gallery ------------------------
   useEffect(() => {
@@ -167,7 +168,7 @@ export function useSharedCreations(): void {
 
     publish(creationStore.getState().creations);
     return creationStore.subscribe((state) => publish(state.creations));
-  }, [deviceId]);
+  }, [db, deviceId]);
 
   // --- deletes propagate ----------------------------------------------------
   useEffect(() => {
@@ -188,5 +189,5 @@ export function useSharedCreations(): void {
         console.warn("[sketch-to-3d] could not delete creation", err);
       });
     });
-  }, []);
+  }, [db]);
 }

@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import { useFrame, useThree } from "@react-three/fiber";
+import { touchInput } from "./touchInput";
 import { controlMode } from "./controlModeStore";
 
 /** Radians per second while an arrow is held. Slower on pitch — a child holding
@@ -93,8 +94,9 @@ export function ArrowLook() {
     const { up, down, left, right } = held.current;
     // Left is +yaw and up is +pitch, matching PointerLockControls' own signs
     // (it subtracts movementX from yaw and movementY from pitch).
-    const yaw = (+left - +right) * YAW_SPEED * delta;
-    const pitch = (+up - +down) * PITCH_SPEED * delta;
+    const yaw = (+left - +right) * YAW_SPEED * delta - touchInput.dx * 0.005;
+    const pitch = (+up - +down) * PITCH_SPEED * delta - touchInput.dy * 0.005;
+    touchInput.dx = touchInput.dy = 0;
     if (!yaw && !pitch) return;
     const angles = euler.current;
     angles.setFromQuaternion(camera.quaternion);

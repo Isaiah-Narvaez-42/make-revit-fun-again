@@ -1,3 +1,4 @@
+import { listenTouchAction } from "../controls/touchInput";
 import {
   useCallback,
   useEffect,
@@ -259,9 +260,11 @@ function InstancedCubes({
 }) {
   const meshRef = useRef<THREE.InstancedMesh>(null);
   const cubesRef = useRef(cubes);
-  cubesRef.current = cubes;
   const sizeRef = useRef(size);
-  sizeRef.current = size;
+  useLayoutEffect(() => {
+    cubesRef.current = cubes;
+    sizeRef.current = size;
+  }, [cubes, size]);
 
   const theme = useSceneTheme();
   const camera = useThree((state) => state.camera);
@@ -271,9 +274,11 @@ function InstancedCubes({
 
   // The instance buffer only ever grows; shrinking it would remount the mesh on
   // every break. `mesh.count` below is what actually hides removed instances.
-  const capRef = useRef(Math.max(cubes.length, 1));
-  if (cubes.length > capRef.current) capRef.current = cubes.length;
-  const capacity = capRef.current;
+  const [capacity, setCapacity] = useState(Math.max(cubes.length, 1));
+  if (cubes.length > capacity) {
+    // Leave room for successive placements without rebuilding the mesh each time.
+    setCapacity(Math.max(cubes.length, Math.ceil(capacity * 1.1)));
+  }
 
   useLayoutEffect(() => {
     const mesh = meshRef.current;
@@ -307,8 +312,9 @@ function InstancedCubes({
   } | null>(null);
 
   const clearHit = useCallback(() => {
+    if (!hit.current) return;
     hit.current = null;
-    setHovered((current) => (current === null ? current : null));
+    setHovered(null);
   }, []);
 
   /**
@@ -349,10 +355,8 @@ function InstancedCubes({
     camera.getWorldDirection(viewDir);
     const found = pickVoxel(voxelIndex, camera.position, viewDir, REACH);
     if (!found) return clearHit();
+    if (hit.current?.index !== found.instanceId) setHovered(found.instanceId);
     hit.current = { index: found.instanceId, normal: found.normal };
-    setHovered((current) =>
-      current === found.instanceId ? current : found.instanceId,
-    );
 
     // Laser Tag owns breaking while a round is live — same gate as pointerdown.
     // `found.instanceId` rather than `hit.current.index`: they hold the same
@@ -369,7 +373,9 @@ function InstancedCubes({
       // down to its descendants. Any held lock means the scene owns the mouse.
       // This also skips the first click, the one that grabs the lock, which
       // shouldn't edit the world.
-      if (!document.pointerLockElement) return;
+      if (document.pointerLockElement) act(e.button);
+    };
+    const act = (button: number) => {
       // Draw mode owns the left mouse button — see
       // docs/specs/2026-08-22-sketch-3d-design.md §6.1. Without this, every
       // stroke would also smash whatever block the crosshair passed over.
@@ -384,13 +390,13 @@ function InstancedCubes({
       if (!current) return;
       const target = cubesRef.current[current.index];
       if (!target) return;
-      if (e.button === 0) {
+      if (button === 0) {
         // Spider owns the left button: it shoots a web instead. Without this
         // a click both fired the web and smashed the surface being aimed at,
         // which then dropped the player.
         if (useHeroStore.getState().active.includes("climb")) return;
         breakAt(current.index);
-      } else if (e.button === 2) {
+      } else if (button === 2) {
         // Instances are translation-only, so the local face normal is already
         // the world-space unit axis pointing out of the face that was hit.
         addCube(
@@ -404,9 +410,11 @@ function InstancedCubes({
     const onContextMenu = (e: MouseEvent) => {
       if (document.pointerLockElement) e.preventDefault();
     };
+    const stopTouch = listenTouchAction(act);
     document.addEventListener("pointerdown", onPointerDown);
     document.addEventListener("contextmenu", onContextMenu);
     return () => {
+      stopTouch();
       document.removeEventListener("pointerdown", onPointerDown);
       document.removeEventListener("contextmenu", onContextMenu);
     };

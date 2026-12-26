@@ -7,7 +7,6 @@ export type ModeId =
   | "lasertag"
   | "race";
 export type FloorId = "all" | "roof" | "upper" | "ground";
-export type ConnectionStatus = "live" | "syncing" | "offline";
 
 export type ModeConfig = {
   pill: string;

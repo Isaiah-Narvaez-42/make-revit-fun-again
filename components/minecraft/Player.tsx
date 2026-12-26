@@ -1,3 +1,4 @@
+import { listenTouchAction, touchInput } from "../controls/touchInput";
 import * as THREE from "three";
 import * as RAPIER from "@dimforge/rapier3d-compat";
 import { useEffect, useRef } from "react";
@@ -198,7 +199,6 @@ export function Player({ lerp = THREE.MathUtils.lerp }: PlayerProps) {
   // Fist-orbit state.
   const { scene, camera } = useThree();
   // PointerLockControls, registered with makeDefault in App.
-  const controls = useThree((state) => state.controls);
   const orbitWas = useRef(false);
   const orbitTarget = useRef(new THREE.Vector3());
   const orbitRadius = useRef(0);
@@ -278,8 +278,10 @@ export function Player({ lerp = THREE.MathUtils.lerp }: PlayerProps) {
   // which is also how the player already reads "in range" vs "over there".
   useEffect(() => {
     const onPointerDown = (e: MouseEvent) => {
-      if (e.button !== 0) return;
-      if (!document.pointerLockElement) return;
+      if (document.pointerLockElement) act(e.button);
+    };
+    const act = (button: number) => {
+      if (button !== 0) return;
       if (!useHeroStore.getState().active.includes("climb")) return;
       if (!ref.current) return;
       orbitRay.setFromCamera(orbitCenter, camera);
@@ -304,8 +306,12 @@ export function Player({ lerp = THREE.MathUtils.lerp }: PlayerProps) {
       zipDeadline.current = performance.now() / 1000 + ZIP_TIMEOUT;
       playWebZip();
     };
+    const stopTouch = listenTouchAction(act);
     document.addEventListener("pointerdown", onPointerDown);
-    return () => document.removeEventListener("pointerdown", onPointerDown);
+    return () => {
+      stopTouch();
+      document.removeEventListener("pointerdown", onPointerDown);
+    };
   }, [camera, scene]);
 
   /**
@@ -374,7 +380,13 @@ export function Player({ lerp = THREE.MathUtils.lerp }: PlayerProps) {
     // on every fresh page load. A warm client-side remount never hit it, since
     // Rapier is already up by then.
     if (!ref.current) return;
-    const { forward, backward, left, right, jump, crouch } = get();
+    const keys = get();
+    const forward = keys.forward || touchInput.y < -0.3;
+    const backward = keys.backward || touchInput.y > 0.3;
+    const left = keys.left || touchInput.x < -0.3;
+    const right = keys.right || touchInput.x > 0.3;
+    const jump = keys.jump || touchInput.jump;
+    const crouch = keys.crouch;
     // Effective abilities this frame: permanent cards OR the active powerup.
     const heroActive = useHeroStore.getState().active;
     const canClimb = powerupState.climb || heroActive.includes("climb");
@@ -585,7 +597,7 @@ export function Player({ lerp = THREE.MathUtils.lerp }: PlayerProps) {
 
     // Drive the camera from the wall's frame while attached, and hand the
     // mouse back to PointerLockControls when not.
-    const plc = controls as { enabled?: boolean } | null;
+    const plc = state.controls as { enabled?: boolean } | null;
     if (climbing && wallUp.current) {
       if (plc && plc.enabled !== false) plc.enabled = false;
       buildWallBasis(wallUp.current);
@@ -841,7 +853,7 @@ export function Player({ lerp = THREE.MathUtils.lerp }: PlayerProps) {
           // and a generated model, and a generated model suspends while it
           // downloads, so a child is not guaranteed to exist.
           const held = axe.current?.children[0];
-          if (held) held.rotation.x = -0.5;
+          if (held) held.rotation.set(-0.5, held.rotation.y, held.rotation.z);
         }}
       >
         <HeldItem />

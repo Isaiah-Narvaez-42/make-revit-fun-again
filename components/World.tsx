@@ -8,14 +8,26 @@ import {
 } from "@/components/minecraft/App";
 import { RhinoScene } from "@/components/rhino/RhinoScene";
 import { ThemeHud } from "@/components/world/ThemeHud";
-import { db } from "@/lib/db";
+import type { StreamedMesh } from "@/components/rhino/RhinoMeshes";
+import { db, type WorldDatabase } from "@/lib/db";
 
 type SceneId = "rhino" | "minecraft";
 
 export function World() {
-  const [scene, setScene] = useState<SceneId>("rhino");
-  const { isLoading, error, data } = db.useQuery({ meshes: {} });
-  const meshes = data?.meshes ?? [];
+  return db ? <StreamedWorld database={db} /> : <WorldView meshes={[]} />;
+}
+
+function StreamedWorld({ database }: { database: WorldDatabase }) {
+  const { isLoading, error, data } = database.useQuery({ meshes: {} });
+  return <WorldView meshes={data?.meshes ?? []} isLoading={isLoading} error={error} />;
+}
+
+function WorldView({ meshes, isLoading, error }: {
+  meshes: StreamedMesh[];
+  isLoading?: boolean;
+  error?: { message: string } | null;
+}) {
+  const [scene, setScene] = useState<SceneId>(db ? "rhino" : "minecraft");
 
   return (
     <MinecraftControls>

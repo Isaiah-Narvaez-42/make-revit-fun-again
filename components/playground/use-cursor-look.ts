@@ -19,24 +19,39 @@ export function useCursorLook<T extends HTMLElement>() {
       node.style.setProperty("--look-y", `${y}`);
     };
 
-    const onMove = (event: PointerEvent) => {
+    let frame = 0;
+    let x = 0;
+    let y = 0;
+    const draw = () => {
+      frame = 0;
       if (document.pointerLockElement) return;
       const bounds = node.getBoundingClientRect();
-      const offsetX = event.clientX - (bounds.left + bounds.width / 2);
-      const offsetY = event.clientY - (bounds.top + bounds.height / 2);
+      const offsetX = x - (bounds.left + bounds.width / 2);
+      const offsetY = y - (bounds.top + bounds.height / 2);
       // Far-away pointers get a full lean, close ones only a nudge.
       const distance = Math.max(1, Math.hypot(offsetX, offsetY));
       const strength = Math.min(1, distance / 180);
       setLook((offsetX / distance) * strength, (offsetY / distance) * strength);
     };
 
-    const onRest = () => setLook(0, 0);
+    const onMove = (event: PointerEvent) => {
+      if (event.pointerType === "touch" || document.pointerLockElement) return;
+      x = event.clientX;
+      y = event.clientY;
+      if (!frame) frame = requestAnimationFrame(draw);
+    };
+    const onRest = () => {
+      cancelAnimationFrame(frame);
+      frame = 0;
+      setLook(0, 0);
+    };
 
     window.addEventListener("pointermove", onMove);
     document.documentElement.addEventListener("mouseleave", onRest);
     window.addEventListener("blur", onRest);
 
     return () => {
+      cancelAnimationFrame(frame);
       window.removeEventListener("pointermove", onMove);
       document.documentElement.removeEventListener("mouseleave", onRest);
       window.removeEventListener("blur", onRest);

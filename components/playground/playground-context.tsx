@@ -11,7 +11,6 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import { db } from "@/lib/db";
 import { useLaserTagStore } from "@/components/lasertag/laserTagStore";
 import { useGestureStore } from "@/components/gesture/store";
 import { sketchStore } from "@/components/sketch3d/core/strokeStore";
@@ -22,7 +21,6 @@ import {
   getMission,
   MODE_ORDER,
   MODES,
-  type ConnectionStatus,
   type FloorId,
   type ModeId,
 } from "./modes";
@@ -66,9 +64,6 @@ type PlaygroundContextValue = {
   zoomIn: () => void;
   zoomOut: () => void;
   sceneEpoch: number;
-  connection: ConnectionStatus;
-  connectionText: string;
-  modelName: string;
 };
 
 const PlaygroundContext = createContext<PlaygroundContextValue | null>(null);
@@ -118,19 +113,6 @@ export function PlaygroundProvider({ children }: { children: ReactNode }) {
   /** Same reasoning as the Laser Tag counts: only the mission effect reads it,
    *  and it changes as the water climbs. */
   const waterLevel = useFloodStore((s) => s.level);
-
-  const { isLoading, error } = db.useQuery({ points: {} });
-  const connection: ConnectionStatus = error
-    ? "offline"
-    : isLoading
-      ? "syncing"
-      : "live";
-  const connectionText = error
-    ? "Model stream offline"
-    : isLoading
-      ? "Receiving model update\u2026"
-      : "Live model connected";
-  const modelName = "Snowden Tower  ";
 
   const tone = useCallback(
     (frequency?: number, duration?: number) => {
@@ -270,26 +252,40 @@ export function PlaygroundProvider({ children }: { children: ReactNode }) {
   const toggleFullscreen = useCallback(async () => {
     const stage = stageRef.current;
     if (!stage) return;
-    try {
-      if (document.fullscreenElement) {
-        await document.exitFullscreen();
+    if (fullscreen) {
+      if (document.fullscreenElement === stage) {
+        await document.exitFullscreen().catch(() => {
+          showToast("Still in fullscreen", "Use the browser's exit control.");
+        });
       } else {
+        setFullscreen(false);
+      }
+      return;
+    }
+    try {
+      if (document.fullscreenEnabled && stage.requestFullscreen) {
         await stage.requestFullscreen();
+        return;
       }
     } catch {
-      showToast(
-        "Fullscreen unavailable",
-        "Your browser did not allow fullscreen mode.",
-      );
+      // Embedded browsers may expose the API but reject this request.
     }
-  }, [showToast]);
+    setFullscreen(true);
+  }, [fullscreen, showToast]);
 
   useEffect(() => {
-    const onChange = () => {
-      setFullscreen(Boolean(document.fullscreenElement));
+    const onChange = () => setFullscreen(
+      !!stageRef.current && document.fullscreenElement === stageRef.current,
+    );
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !document.fullscreenElement) setFullscreen(false);
     };
     document.addEventListener("fullscreenchange", onChange);
-    return () => document.removeEventListener("fullscreenchange", onChange);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("fullscreenchange", onChange);
+      document.removeEventListener("keydown", onKey);
+    };
   }, []);
 
   // Treasure Hunt progress. Read here as well as in MissionPanel so the
@@ -410,14 +406,9 @@ export function PlaygroundProvider({ children }: { children: ReactNode }) {
       zoomIn,
       zoomOut,
       sceneEpoch,
-      connection,
-      connectionText,
-      modelName,
     }),
     [
       clearSketch,
-      connection,
-      connectionText,
       floor,
       fov,
       fullscreen,
@@ -426,7 +417,6 @@ export function PlaygroundProvider({ children }: { children: ReactNode }) {
       markSketchDrawn,
       markSpun,
       mode,
-      modelName,
       nextMode,
       resetView,
       rewardedModes,

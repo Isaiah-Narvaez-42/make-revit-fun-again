@@ -1,5 +1,6 @@
 "use client";
 
+import { listenTouchAction } from "../controls/touchInput";
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useFrame, useThree } from "@react-three/fiber";
@@ -95,8 +96,10 @@ function LaserRig() {
       // rather than passing them to its descendants. Any held lock means the
       // scene owns the mouse. This also skips the first click, the one that
       // grabs the lock, which shouldn't fire a shot.
-      if (!document.pointerLockElement) return;
-      if (event.button !== 0) return;
+      if (document.pointerLockElement) act(event.button);
+    };
+    const act = (button: number) => {
+      if (button !== 0) return;
       // A decided round stops taking shots — otherwise the win card's shot
       // count would keep climbing behind it. `fire` owns that check and the
       // cooldown, so the mouse and the gesture cannot drift apart.
@@ -222,10 +225,12 @@ function LaserRig() {
       if (document.pointerLockElement) event.preventDefault();
     };
 
+    const stopTouch = listenTouchAction(act);
     document.addEventListener("pointerdown", onPointerDown);
     document.addEventListener("contextmenu", onContextMenu);
     return () => {
       cancelAnimationFrame(raf);
+      stopTouch();
       document.removeEventListener("pointerdown", onPointerDown);
       document.removeEventListener("contextmenu", onContextMenu);
     };

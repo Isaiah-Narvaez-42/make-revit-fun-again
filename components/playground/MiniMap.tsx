@@ -162,6 +162,26 @@ function useItems(): Item[] {
  */
 export function MiniMap() {
   const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button
+        type="button"
+        className="round-action map-toggle"
+        aria-label={open ? "Close the map" : "Open the map"}
+        aria-pressed={open}
+        title="Map"
+        onClick={() => setOpen((v) => !v)}
+      >
+        <MapPinIcon />
+      </button>
+
+      {open ? <MapPanel close={() => setOpen(false)} /> : null}
+    </>
+  );
+}
+
+// Only subscribe to item locations and rasterize the model when the map is visible.
+function MapPanel({ close }: { close: () => void }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const plan = useFloorPlan();
   const items = useItems();
@@ -179,7 +199,6 @@ export function MiniMap() {
   }, [items]);
 
   useEffect(() => {
-    if (!open) return;
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext("2d");
     if (!canvas || !ctx) return;
@@ -242,62 +261,47 @@ export function MiniMap() {
     frame = requestAnimationFrame(draw);
 
     return () => cancelAnimationFrame(frame);
-  }, [open, plan, items, selfName, mode]);
+  }, [plan, items, selfName, mode]);
 
   return (
-    <>
-      <button
-        type="button"
-        className="round-action map-toggle"
-        aria-label={open ? "Close the map" : "Open the map"}
-        aria-pressed={open}
-        title="Map"
-        onClick={() => setOpen((v) => !v)}
-      >
-        <MapPinIcon />
-      </button>
-
-      {open ? (
-        <div className="mini-map" role="dialog" aria-label="Building map">
-          <div className="mini-map-head">
-            <span>Map</span>
-            <button
-              type="button"
-              className="mini-map-close"
-              aria-label="Close the map"
-              onClick={() => setOpen(false)}
-            >
-              ✕
-            </button>
-          </div>
-          <div className="mini-map-body">
-            <ul className="mini-map-legend">
-              <li>
-                <i style={{ background: "#5f63df" }} />
-                You
-              </li>
-              <li>
-                <i className="mini-map-legend-ring" />
-                Other players
-              </li>
-              {mode === "lasertag" ? (
-                <li>
-                  <i style={{ background: "#ef4444" }} />
-                  Bot to tag
-                </li>
-              ) : null}
-              {legend.map((item) => (
-                <li key={`${item.glyph}-${item.color}`}>
-                  <i style={{ background: item.color }} />
-                  {item.label}
-                </li>
-              ))}
-            </ul>
-            <canvas ref={canvasRef} width={MAP_SIZE} height={MAP_SIZE} />
-          </div>
-        </div>
-      ) : null}
-    </>
+    <div className="mini-map" role="dialog" aria-label="Building map">
+      <div className="mini-map-head">
+        <span>Map</span>
+        <button
+          type="button"
+          className="mini-map-close"
+          aria-label="Close the map"
+          onClick={close}
+        >
+          ✕
+        </button>
+      </div>
+      <div className="mini-map-body">
+        <ul className="mini-map-legend">
+          <li>
+            <i style={{ background: "#5f63df" }} />
+            You
+          </li>
+          <li>
+            <i className="mini-map-legend-ring" />
+            Other players
+          </li>
+          {mode === "lasertag" ? (
+            <li>
+              <i style={{ background: "#ef4444" }} />
+              Bot to tag
+            </li>
+          ) : null}
+          {legend.map((item) => (
+            <li key={`${item.glyph}-${item.color}`}>
+              <i style={{ background: item.color }} />
+              {item.label}
+            </li>
+          ))}
+        </ul>
+        <canvas ref={canvasRef} width={MAP_SIZE} height={MAP_SIZE} />
+      </div>
+    </div>
   );
 }
 
