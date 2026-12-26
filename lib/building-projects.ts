@@ -94,20 +94,26 @@ function folderLayers(folder: string): BuildingLayer[] {
  */
 export const BUILT_IN_BUILDINGS: BuildingSource[] = [
   {
+    id: "snowdon",
+    name: "Snowdon Building",
+    detail: "Standard · 485,635 points",
+    layers: folderLayers("snowdon"),
+  },
+  {
+    id: "snowdon-archive",
+    name: "Snowdon · Archive",
+    detail: "Fine grid · 918,251 points",
+    layers: folderLayers("snowdon-archive"),
+  },
+  {
     id: "riverside-school",
     name: "Riverside School",
     detail: "Built in · 10 layers",
     layers: folderLayers("riverside-school"),
   },
-  {
-    id: "snowdon",
-    name: "Snowdon Building",
-    detail: "Built in · 10 layers",
-    layers: folderLayers("snowdon"),
-  },
 ];
 
-export const DEFAULT_BUILDING_ID = BUILT_IN_BUILDINGS[0].id;
+export const DEFAULT_BUILDING_ID = "snowdon";
 
 export function findBuiltInBuilding(id: string): BuildingSource | undefined {
   return BUILT_IN_BUILDINGS.find((building) => building.id === id);
@@ -118,6 +124,9 @@ export const ACTIVE_BUILDING_KEY = "mrfa.active-building";
 
 export function readActiveBuildingId(): string {
   if (typeof window === "undefined") return DEFAULT_BUILDING_ID;
+  // Both the grid loader and the picker must resolve the same initial model.
+  const requested = new URLSearchParams(window.location.search).get("building");
+  if (requested && findBuiltInBuilding(requested)) return requested;
   try {
     return window.localStorage.getItem(ACTIVE_BUILDING_KEY) ?? DEFAULT_BUILDING_ID;
   } catch {
@@ -127,6 +136,13 @@ export function readActiveBuildingId(): string {
 
 export function writeActiveBuildingId(id: string) {
   if (typeof window === "undefined") return;
+  // Keep a shared link in sync when switching models. Uploads are device-local.
+  const url = new URL(window.location.href);
+  if (url.searchParams.has("building")) {
+    if (findBuiltInBuilding(id)) url.searchParams.set("building", id);
+    else url.searchParams.delete("building");
+    window.history.replaceState(window.history.state, "", url);
+  }
   try {
     window.localStorage.setItem(ACTIVE_BUILDING_KEY, id);
   } catch {
