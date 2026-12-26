@@ -9,10 +9,11 @@ import {
   visibleControlModes,
 } from "@/components/controls/controlModeStore";
 import { useSketchTools } from "@/components/world/sketchTools";
+import { togglePlan, usePlan } from "../minecraft/overhead";
 import { FLOORS, INK_COLORS } from "./modes";
 import { usePlayground } from "./playground-context";
 
-export function StageToolbar() {
+export function StageToolbar({ closeMenu }: { closeMenu?: () => void } = {}) {
   const botsTagged = useLaserTagStore((s) => s.tagged.length);
   const botTotal = useLaserTagStore((s) => s.total);
   const botConfigCount = useLaserTagStore((s) => s.config.botCount);
@@ -84,7 +85,14 @@ export function StageToolbar() {
               key={item.id}
               type="button"
               className={`tool-chip${floor === item.id ? " active" : ""}`}
-              onClick={() => setFloor(item.id)}
+              onClick={() => {
+                setFloor(item.id);
+                if (mode === "explore") {
+                  togglePlan(item.id !== "all");
+                  usePlan.setState({cut:item.id==="ground" ? 15 : item.id==="upper" ? 78 : 100});
+                  closeMenu?.();
+                }
+              }}
             >
               {item.label}
             </button>

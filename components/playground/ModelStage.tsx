@@ -15,8 +15,9 @@ import { LaserTag } from "@/components/lasertag/LaserTag";
 import { LaserTagHud } from "@/components/lasertag/LaserTagHud";
 import FloodHud from "@/components/world/FloodHud";
 import { MinecraftViewport } from "./MinecraftViewport";
-import { useThemeStore } from "@/components/world/themeStore";
 import { TouchControls, useTouchScreen } from "./TouchControls";
+import { Layers3, Footprints, Scan } from "lucide-react";
+import { togglePlan, usePlan } from "../minecraft/overhead";
 import { PhoneMenu } from "./PhoneMenu";
 import { MiniMap } from "./MiniMap";
 import { MODES } from "./modes";
@@ -80,9 +81,13 @@ export function ModelStage() {
   } = usePlayground();
   const control = useControlMode();
   const touch = useTouchScreen();
+  const plan = usePlan(s=>s.open);
   useEffect(() => {
-    if (matchMedia("(pointer: coarse)").matches) useThemeStore.getState().setFast(true);
-  }, []);
+    if(mode !== "explore") togglePlan(false);
+    const escape = (e: KeyboardEvent) => { if(e.key==="Escape") togglePlan(false); };
+    window.addEventListener("keydown",escape);
+    return () => { window.removeEventListener("keydown",escape); togglePlan(false); };
+  },[mode]);
   const drive = touch && (control === "pointerlock" || control === "keyboard");
   const config = MODES[mode];
   const [pointerLocked, setPointerLocked] = useState(false);
@@ -102,6 +107,11 @@ export function ModelStage() {
       ref={stageRef}
       data-expanded={fullscreen}
       className="model-stage"
+      onContextMenu={(event) => {
+        if (event.target instanceof Element && !event.target.closest("input,textarea,[contenteditable=true],a,dialog")) {
+          event.preventDefault();
+        }
+      }}
       aria-label="Interactive architectural model"
     >
       <PhoneMenu />
@@ -160,6 +170,12 @@ export function ModelStage() {
           ) : null}
         </MinecraftViewport>
         <BuildingStatus />
+        {mode==="explore" && <button type="button" className="plan-toggle" aria-pressed={plan}
+          aria-label={plan?"Return to walking":"Overhead view"} title={plan?"Return to walking":"Overhead view"}
+          onClick={()=>togglePlan(!plan)}>
+          {plan ? <Footprints size={20}/> : <Layers3 size={20}/>}<span>{plan?"Walk":"Overhead"}</span>
+        </button>}
+        {plan ? <PlanTools/> : <>
         {/* Keyboard mode never takes the lock, but the centre of the screen is
             still where the arrow keys aim, so it needs the reticle just as
             much. */}
@@ -238,9 +254,22 @@ export function ModelStage() {
           </button>
         </div>
         <MiniMap />
+        </>}
       </div>
 
       <StageToolbar />
     </section>
   );
+}
+
+function PlanTools() {
+  const cut = usePlan(s=>s.cut);
+  return <div className="plan-tools">
+    <label>{cut===100?"Roof":"Cut "+cut+"%"}
+      <input type="range" min={1} max={100} aria-label="Section height" value={cut}
+        onChange={e=>usePlan.setState({cut:Number(e.target.value)})}/>
+    </label>
+    <button type="button" aria-label="Fit building" title="Fit building"
+      onClick={()=>usePlan.setState(s=>({fit:s.fit+1}))}><Scan size={20}/></button>
+  </div>;
 }

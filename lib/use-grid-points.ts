@@ -1,5 +1,6 @@
 "use client";
 
+import { designBuilding } from "./architecture";
 import { useEffect, useState } from "react";
 import {
   extractRawPoints,
@@ -88,13 +89,15 @@ export function setBuildingLayers(layers: BuildingLayer[]) {
 
   void (async () => {
     const enabled = layers.filter((layer) => layer.enabled);
+    const design = enabled[0]?.design;
+    const generated = design ? designBuilding(design) : null;
     const loaded: { layer: BuildingLayer; raw: RawPoint[] }[] = [];
     const failures: string[] = [];
 
     await Promise.all(
       enabled.map(async (layer) => {
         try {
-          loaded.push({ layer, raw: await readLayer(layer) });
+          loaded.push({ layer, raw: generated ? generated[layer.id] ?? [] : await readLayer(layer) });
         } catch (cause) {
           failures.push(cause instanceof Error ? cause.message : String(cause));
         }

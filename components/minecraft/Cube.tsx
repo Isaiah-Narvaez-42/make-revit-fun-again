@@ -1,5 +1,8 @@
+import { StaticShadows } from "../canvas/StaticShadows";
+import { usePlan } from "./overhead";
 import { listenTouchAction } from "../controls/touchInput";
 import {
+  memo,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -21,6 +24,8 @@ import { useBuildingStore } from "@/lib/building-store";
 import { SCENE } from "@/lib/palette";
 import { useGestureStore } from "../gesture/store";
 import { laserTagState } from "../lasertag/laserTagStore";
+import { createSections, keyOf, type Brick as CubeInstance } from "./sections";
+import { architecturalFinish, finishOf } from "./finishes";
 import { renderRuns } from "./render-runs";
 import { BreakDebris, spawnBreakDebris } from "./break-fx";
 import { playBreak, playPlace } from "@/components/world/sfx";
@@ -54,14 +59,6 @@ const tint = new THREE.Color();
 // Pointer lock freezes the mouse, so every pick is straight down the camera's
 // facing — i.e. the crosshair the page draws over the canvas.
 const viewDir = new THREE.Vector3();
-
-const keyOf = (x: number, y: number, z: number) =>
-  `${x.toFixed(4)},${y.toFixed(4)},${z.toFixed(4)}`;
-
-type CubeInstance = {
-  position: CubeCoords;
-  color: string;
-};
 
 type CubeStore = {
   added: CubeCoords[];
@@ -210,8 +207,6 @@ function breakCluster(
 }
 
 export const Cubes = () => {
-  const added = useCubeStore((state) => state.added);
-  const removed = useCubeStore((state) => state.removed);
   const reset = useCubeStore((state) => state.reset);
   const themeId = useThemeStore((state) => state.id);
   const theme = THEMES[themeId];
@@ -225,57 +220,24 @@ export const Cubes = () => {
     reset();
   }, [activeBuildingId, reset]);
 
-  const cubes = useMemo(() => {
-    const seen = new Set<string>();
-    const out: CubeInstance[] = [];
-    const push = (coords: CubeCoords, color: string) => {
-      const key = keyOf(...coords);
-      if (removed.has(key) || seen.has(key)) return;
-      seen.add(key);
-      out.push({ position: coords, color });
-    };
-    for (const point of occupiedPointCoords(data?.points)) {
-      const themed = theme.layers[point.layer as LayerId] ?? point.color;
-      push(point.position, themed);
-    }
-    for (const coords of added) push(coords, theme.playerBlock);
-    // Recomputed whenever the world changes, so breaking a wall re-exposes the
-    // cubes behind it on the same pass that removed the wall.
-    return cullEnclosed(out, blockSize);
-  }, [data?.points, added, removed, theme, blockSize]);
+  const world = useMemo(() => createSections(occupiedPointCoords(data.points).map(point => ({
+    position: point.position, layer: point.layer,
+    color: theme.layers[point.layer as LayerId] ?? point.color,
+  })), blockSize, theme.playerBlock), [data.points, blockSize, theme]);
 
-  return (
-    <>
-      <InstancedCubes cubes={cubes} size={blockSize} />
-      <BreakDebris size={blockSize} />
-    </>
-  );
+  return <>
+    <InstancedCubes world={world} size={blockSize} />
+    <BreakDebris size={blockSize} />
+  </>;
 };
 
-function InstancedCubes({
-  cubes,
-  size,
-}: {
-  cubes: CubeInstance[];
-  size: CubeCoords;
-}) {
-  const meshRef = useRef<THREE.InstancedMesh>(null);
-  const cubesRef = useRef(cubes);
-  const sizeRef = useRef(size);
-  useLayoutEffect(() => {
-    cubesRef.current = cubes;
-    sizeRef.current = size;
-  }, [cubes, size]);
+type World = ReturnType<typeof createSections>;
 
+const Section = memo(function Section({ bricks, size }: { bricks: CubeInstance[]; size: CubeCoords }) {
   const theme = useSceneTheme();
-  const camera = useThree((state) => state.camera);
-  const addCube = useCubeStore((state) => state.addCube);
-  const removeCubes = useCubeStore((state) => state.removeCubes);
-  const [hovered, setHovered] = useState<number | null>(null);
-
-  const voxelIndex = useMemo(() => buildVoxelIndex(cubes, size), [cubes, size]);
-  const runs = useMemo(() => renderRuns(cubes, voxelIndex), [cubes, voxelIndex]);
-
+  const meshRef = useRef<THREE.InstancedMesh>(null);
+  const cubes = useMemo(() => cullEnclosed(bricks,size), [bricks,size]);
+  const runs = useMemo(() => renderRuns(cubes,buildVoxelIndex(cubes,size)), [cubes,size]);
   // The instance buffer only ever grows; shrinking it would remount the mesh on
   // every break. `mesh.count` below is what actually hides removed instances.
   const [capacity, setCapacity] = useState(Math.max(runs.length, 1));
@@ -287,8 +249,15 @@ function InstancedCubes({
   useLayoutEffect(() => {
     const mesh = meshRef.current;
     if (!mesh) return;
+    mesh.layers.enable(2);
+    let attribute = mesh.geometry.getAttribute("finishId");
+    if (!attribute || attribute.count !== capacity) {
+      attribute = new THREE.InstancedBufferAttribute(new Float32Array(capacity),1);
+      mesh.geometry.setAttribute("finishId", attribute);
+    }
     for (let i = 0; i < runs.length; i++) {
       const { start, axis, low, high } = runs[i];
+      attribute.setX(i, finishOf(cubes[start].layer));
       dummy.position.set(...cubes[start].position);
       dummy.position.setComponent(axis, cubes[start].position[axis] + (low + high) * size[axis] / 2);
       dummy.scale.set(1, 1, 1).setComponent(axis, high - low + 1);
@@ -296,6 +265,7 @@ function InstancedCubes({
       mesh.setMatrixAt(i, dummy.matrix);
       mesh.setColorAt(i, tint.set(cubes[start].color));
     }
+    attribute.needsUpdate = true;
     mesh.count = runs.length;
     mesh.instanceMatrix.needsUpdate = true;
     // `setColorAt` creates the attribute on first use, so this can't be hoisted.
@@ -303,8 +273,40 @@ function InstancedCubes({
     // InstancedMesh.raycast rejects against the instance bounding sphere first,
     // so it has to be refreshed or newly-placed cubes become unpickable.
     mesh.computeBoundingSphere();
-  }, [cubes, runs, size]);
+  }, [capacity, cubes, runs, size]);
 
+  return (
+      <instancedMesh
+        key={capacity}
+        ref={meshRef}
+        args={[undefined, undefined, capacity]}
+
+        castShadow
+        receiveShadow
+      >
+        <boxGeometry args={size} />
+        {/* White base so per-instance layer colours come through as authored. */}
+        <meshStandardMaterial
+          onBeforeCompile={architecturalFinish}
+          roughness={theme.cubeRoughness}
+          metalness={theme.cubeMetalness}
+        />
+      </instancedMesh>
+  );
+});
+
+function InstancedCubes({ world, size }: {
+  world: World; size: CubeCoords;
+}) {
+  const { cubes, index: voxelIndex } = world;
+  const [snapshot,setSnapshot] = useState(() => ({ world, chunks:new Map(world.chunks) }));
+  const chunks = snapshot.world === world ? snapshot.chunks : world.chunks;
+  const fast = useThemeStore(state=>state.fast);
+  const plan = usePlan(state=>state.open);
+  const camera = useThree((state) => state.camera);
+  const addCube = useCubeStore((state) => state.addCube);
+  const removeCubes = useCubeStore((state) => state.removeCubes);
+  const [hovered, setHovered] = useState<number | null>(null);
   // The pointerdown handler needs the pick synchronously, and React state is a
   // frame behind, so the authoritative copy lives in a ref. `hovered` exists
   // only to drive the highlight render.
@@ -321,6 +323,17 @@ function InstancedCubes({
     setHovered(null);
   }, []);
 
+  useLayoutEffect(() => {
+    function sync({removed, added}: CubeStore) {
+      if (world.sync(removed, added) || snapshot.world !== world) {
+        clearHit();
+        setSnapshot({world, chunks:new Map(world.chunks)});
+      }
+    }
+    sync(useCubeStore.getState());
+    return useCubeStore.subscribe(sync);
+  }, [world, snapshot.world, clearHit]);
+
   /**
    * Break the brick at an instance index, with its cluster, debris and sound.
    * Shared by the left click and the gesture so the two can't drift apart — and
@@ -335,14 +348,14 @@ function InstancedCubes({
    */
   const breakAt = useCallback(
     (index: number) => {
-      const target = cubesRef.current[index];
+      const target = cubes[index];
       if (!target) return;
-      const cluster = breakCluster(target, cubesRef.current, voxelIndex, BREAK_NEIGHBORS);
+      const cluster = breakCluster(target, cubes, voxelIndex, BREAK_NEIGHBORS);
       removeCubes(cluster.map((cube) => cube.position));
-      spawnBreakDebris(cluster, sizeRef.current);
+      spawnBreakDebris(cluster, size);
       playBreak(cluster.length);
     },
-    [removeCubes, voxelIndex],
+    [removeCubes, voxelIndex, cubes, size],
   );
 
   useFrame(() => {
@@ -350,8 +363,7 @@ function InstancedCubes({
     // break that missed should be dropped, not held until the player happens to
     // aim at a block later.
     const breakQueued = useGestureStore.getState().consumeBreak();
-    const mesh = meshRef.current;
-    if (!mesh || mesh.count === 0) return clearHit();
+    if (!voxelIndex.cells.size || usePlan.getState().open) return clearHit();
 
     // Marching the voxel grid is a couple of dozen map lookups regardless of
     // world size, so this can run every frame again — the throttle this
@@ -385,14 +397,14 @@ function InstancedCubes({
       // stroke would also smash whatever block the crosshair passed over.
       // (Selection needs no guard here: it releases pointer lock, so the check
       // above has already returned.)
-      if (sketchStore.getState().drawMode) return;
+      if (usePlan.getState().open || sketchStore.getState().drawMode) return;
       // Laser Tag owns the left button while it is running — a shot must not
       // also demolish the arena you are hunting in. Right-click placement goes
       // with it, which is what you want mid-round.
       if (laserTagState.active) return;
       const current = hit.current;
       if (!current) return;
-      const target = cubesRef.current[current.index];
+      const target = cubes[current.index];
       if (!target) return;
       if (button === 0) {
         // Spider owns the left button: it shoots a web instead. Without this
@@ -404,7 +416,7 @@ function InstancedCubes({
         // Instances are translation-only, so the local face normal is already
         // the world-space unit axis pointing out of the face that was hit.
         addCube(
-          ...neighborPosition(target.position, current.normal, sizeRef.current),
+          ...neighborPosition(target.position, current.normal, size),
         );
         playPlace();
       }
@@ -422,31 +434,18 @@ function InstancedCubes({
       document.removeEventListener("pointerdown", onPointerDown);
       document.removeEventListener("contextmenu", onContextMenu);
     };
-  }, [addCube, breakAt]);
+  }, [addCube, breakAt, cubes, size]);
 
   const hoverPos = hovered != null ? cubes[hovered]?.position : undefined;
-  const half: CubeCoords = [size[0] / 2, size[1] / 2, size[2] / 2];
+  const half = useMemo<CubeCoords>(() => [size[0] / 2, size[1] / 2, size[2] / 2], [size]);
 
-  if (cubes.length === 0) return null;
+
 
   return (
     <>
-      <instancedMesh
-        key={capacity}
-        ref={meshRef}
-        args={[undefined, undefined, capacity]}
-        frustumCulled={false}
-        castShadow
-        receiveShadow
-      >
-        <boxGeometry args={size} />
-        {/* White base so per-instance layer colours come through as authored. */}
-        <meshStandardMaterial
-          roughness={theme.cubeRoughness}
-          metalness={theme.cubeMetalness}
-        />
-      </instancedMesh>
-      <NearbyColliders cubes={cubes} half={half} />
+      <StaticShadows deps={[chunks, fast, plan]} />
+      {Array.from(chunks, ([id, bricks]) => <Section key={id} bricks={bricks} size={size} />)}
+      <NearbyColliders world={world} revision={chunks} half={half} />
       {hoverPos && (
         <mesh position={hoverPos} scale={1.02} raycast={() => {}}>
           <boxGeometry args={size} />
@@ -475,10 +474,10 @@ const MAX_COLLIDERS = 1024;
 const REBUILD_DISTANCE = 1.2;
 
 function NearbyColliders({
-  cubes,
+  world, revision,
   half,
 }: {
-  cubes: CubeInstance[];
+  world: World; revision: Map<number,CubeInstance[]>;
   half: CubeCoords;
 }) {
   const [nearby, setNearby] = useState<CubeCoords[]>([]);
@@ -489,7 +488,7 @@ function NearbyColliders({
     (origin: THREE.Vector3) => {
       const radiusSq = COLLIDER_RADIUS * COLLIDER_RADIUS;
       const inRange: { coords: CubeCoords; distanceSq: number }[] = [];
-      for (const cube of cubes) {
+      for (const section of world.nearby(origin.x, origin.y, origin.z, COLLIDER_RADIUS, COLLIDER_HEIGHT)) for (const cube of section) {
         const coords = cube.position;
         const dx = coords[0] - origin.x;
         const dy = coords[1] - origin.y;
@@ -507,14 +506,14 @@ function NearbyColliders({
       setNearby(next);
       builtAt.current.copy(origin);
     },
-    [cubes],
+    [world],
   );
 
   // A block placed at arm's length must become solid immediately, so a change
   // to the cube list forces a rebuild regardless of how far the player moved.
   useEffect(() => {
     builtAt.current.set(Infinity, Infinity, Infinity);
-  }, [cubes]);
+  }, [revision]);
 
   useFrame(() => {
     if (

@@ -65,7 +65,7 @@ export function PhoneMenu() {
           <ThemeHud className="phone-themes" creativeToggle={false}/>
           <h3>Controls</h3>
           <p>Drag the left stick to walk. Swipe the scene to look around.</p>
-          <StageToolbar />
+          <StageToolbar closeMenu={close} />
         </div>
       </dialog>
     </div>

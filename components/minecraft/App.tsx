@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useState, type ReactNode } from "react";
+import { useLayoutEffect, type ReactNode } from "react";
 import { PointerLockControls, KeyboardControls } from "@react-three/drei";
 import { Physics } from "@react-three/rapier";
 import { useThree } from "@react-three/fiber";
@@ -9,9 +9,11 @@ import { SceneCanvas } from "@/components/canvas/SceneCanvas";
 import { PostFX } from "@/components/canvas/PostFX";
 import { Ground } from "./Ground";
 import { Player } from "./Player";
-import { Cubes, useCubeStore } from "./Cube";
+import { Cubes } from "./Cube";
 import { GestureBuilder } from "./GestureBuilder";
 import { House } from "../world/House";
+import { useFloodStore } from "../world/floodStore";
+import { OverheadCamera, usePlan } from "./overhead";
 import { Powerups } from "../world/Powerups";
 import { Flood } from "../world/Flood";
 import { ThemeAtmosphere } from "../world/ThemeAtmosphere";
@@ -20,8 +22,7 @@ import { DesertLandscape } from "../world/DesertLandscape";
 import { EnchantedForest } from "../world/EnchantedForest";
 import { MarsLandscape } from "../world/MarsLandscape";
 import { CircusLandscape } from "../world/CircusLandscape";
-import { StaticShadows } from "../canvas/StaticShadows";
-import { useFastMode, useThemeStore } from "../world/themeStore";
+import { useFastMode } from "../world/themeStore";
 import { creationStore } from "@/components/sketch-to-3d/core/creationStore";
 import { Creations } from "@/components/sketch-to-3d/r3f/Creations";
 import { RemotePlayers, PeerNameTags } from "@/components/multiplayer/r3f/RemotePlayers";
@@ -52,20 +53,20 @@ import { Strokes } from "@/components/sketch3d/r3f/Strokes";
  */
 function LookLock({ enabled }: { enabled: boolean }) {
   const gl = useThree((state) => state.gl);
-  const [selector, setSelector] = useState<string | null>(null);
+  const selector = "[data-look-lock]";
 
   useLayoutEffect(() => {
     const host = gl.domElement.parentElement;
     if (!host) return;
     host.setAttribute("data-look-lock", "");
-    setSelector("[data-look-lock]");
+    return () => host.removeAttribute("data-look-lock");
   }, [gl]);
 
   useLayoutEffect(() => {
     if (!enabled && document.pointerLockElement) document.exitPointerLock();
   }, [enabled]);
 
-  if (!enabled || !selector) return null;
+  if (!enabled) return null;
   return <PointerLockControls makeDefault selector={selector} />;
 }
 
@@ -99,20 +100,15 @@ export function MinecraftScene({ children }: { children?: ReactNode }) {
   // the gesture store here; the mode covers that case and the three others.
   const mode = useControlMode();
   const fast = useFastMode();
-  // What makes the shadow map stale: edits to the world, and a theme swap that
-  // moves the key light.
-  const added = useCubeStore((state) => state.added);
-  const removed = useCubeStore((state) => state.removed);
-  const themeId = useThemeStore((state) => state.id);
-
+  const plan = usePlan(s=>s.open);
+  const race = useFloodStore(s=>!s.creative);
   return (
     <>
       <ThemeAtmosphere />
-      <StaticShadows deps={[added, removed, themeId]} />
-      <Physics gravity={[0, -30, 0]}>
+      <Physics paused={plan} gravity={[0, -30, 0]}>
         <Ground />
         <Player />
-        <House />
+        {race && <House />}
         <Cubes />
         {/* Renders whatever the player has drawn, and registers the SceneBridge
             that the DOM-side overlay calls back through. */}
@@ -157,16 +153,16 @@ export function MinecraftScene({ children }: { children?: ReactNode }) {
           how Player reaches the controls to switch them off while
           wall-walking, where the camera is driven from the wall's frame
           rather than world Y-up. */}
-      <LookLock enabled={!selectedId && locksTheMouse(mode)} />
+      <LookLock enabled={!plan && !selectedId && locksTheMouse(mode)} />
       {/* Arrow keys look around, in every mode but Hands. Mounted next to
           LookLock because it is the other half of the same job: the two write
           the same camera quaternion, and in mouse mode they compose. */}
-      <ArrowLook />
+      {!plan && <ArrowLook />}
       {/* The post chain is seven full-screen passes and by far the most
           expensive thing in the frame. Fast mode drops it entirely — see the
           ⚡ Fast button in ThemeHud. Unmounted rather than disabled so the
           EffectComposer and its render targets are actually freed. */}
-      {!fast && <PostFX />}
+      {plan ? <OverheadCamera /> : !fast && <PostFX />}
     </>
   );
 }

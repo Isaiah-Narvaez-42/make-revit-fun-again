@@ -1,3 +1,4 @@
+import { originals } from "./architecture";
 /**
  * What a "building" is, and which ones ship with the app.
  *
@@ -17,6 +18,7 @@ export type BuildingLayer = {
   color: string;
   enabled: boolean;
   /** Built-in layers stream from `public/`. Mutually exclusive with `points`. */
+  design?: string;
   file?: string;
   /** Uploaded layers carry their points with them. */
   points?: RawPoint[];
@@ -105,6 +107,7 @@ export const BUILT_IN_BUILDINGS: BuildingSource[] = [
     detail: "Alternate · 485,635 points",
     layers: folderLayers("snowdon"),
   },
+  ...originals,
 ];
 
 // b9f640d called these layers Snowden Tower. 73faacb moved them unchanged.

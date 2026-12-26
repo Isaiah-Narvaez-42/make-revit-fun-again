@@ -2315,3 +2315,38 @@ body:has(.model-stage[data-expanded="true"]) { overflow: hidden; }
   background: white; color: #182138; border: none; border-radius: 14px;
   margin-left: 10px; padding: 10px 14px; cursor: pointer;
 }
+
+.playground .plan-toggle,.playground .plan-tools {
+  position:absolute; z-index:22; background:#16233bea; color:#fff;
+  display:flex; align-items:center; gap:8px; border:1px solid #ffffff60;
+  border-radius:24px; font:700 14px var(--body); min-height:44px;
+  box-shadow:0 3px 14px #16233b26;
+}
+.playground .plan-toggle { right:18px; top:16px; padding:0 15px; cursor:pointer }
+.playground .plan-toggle[aria-pressed=true] { background:#514bc4 }
+.playground .plan-tools { left:50%; transform:translateX(-50%); bottom:var(--edge-b,16px); padding:0 6px 0 16px }
+.playground .plan-tools label { display:flex; align-items:center; gap:10px; white-space:nowrap }
+.playground .plan-tools input { width:min(40vw,240px); accent-color:#9b98ff; height:36px }
+.playground .plan-tools button { display:grid; place-items:center; width:44px; height:44px; color:white; background:none; border:0; cursor:pointer }
+@media (max-width:650px),(max-height:550px) and (max-width:1100px),(pointer:coarse) and (max-width:1100px) {
+  .playground .plan-toggle { right:calc(var(--edge-r) + 104px); top:var(--edge-t); padding:0; justify-content:center; width:44px }
+  .playground .plan-toggle span { display:none }
+  .playground .plan-toggle[aria-pressed=true] { right:calc(var(--edge-r) + 52px) }
+  .playground .phone-menu { max-width:calc(100% - var(--edge-l) - var(--edge-r) - 156px) }
+}
+
+/* Keep long presses on the play surface in the game. Text entry stays native. */
+.playground .model-stage,
+.playground .model-stage * {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.playground .model-stage :is(input:not([type=range]), textarea, [contenteditable=true], [contenteditable=true] *) {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+.playground .model-viewport :is(canvas, img, svg) { -webkit-user-drag: none; }
+.playground .scene-canvas-wrap, .playground .scene-canvas-wrap canvas { touch-action: none; }

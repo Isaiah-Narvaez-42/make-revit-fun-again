@@ -1,3 +1,6 @@
+import { useBuildingStore } from "@/lib/building-store";
+import { originals } from "@/lib/architecture";
+import { usePlan } from "./overhead";
 import { listenTouchAction, touchInput } from "../controls/touchInput";
 import * as THREE from "three";
 import * as RAPIER from "@dimforge/rapier3d-compat";
@@ -54,6 +57,7 @@ const JUMP_SPEED = 9;
  *  than as texture. Framing the whole 23 would need z≈36, which is far enough
  *  that the model stops feeling like somewhere you are standing. */
 const SPAWN_POSITION: [number, number, number] = [0, 8, 26];
+const SMALL_START: [number, number, number] = [0, 2, 26];
 const PHONE_START: [number, number, number] = [0, 2, 47];
 /** Vertical speed under the fly powerup, up or down. */
 const FLY_SPEED = 6;
@@ -200,7 +204,8 @@ export function Player({ lerp = THREE.MathUtils.lerp }: PlayerProps) {
   // Fist-orbit state.
   const { scene, camera } = useThree();
   const phone = typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
-  const start = phone ? PHONE_START : SPAWN_POSITION;
+  const small = useBuildingStore(state=>originals.some(b=>b.id===state.activeId));
+  const start = small ? SMALL_START : phone ? PHONE_START : SPAWN_POSITION;
   // PointerLockControls, registered with makeDefault in App.
   const orbitWas = useRef(false);
   const orbitTarget = useRef(new THREE.Vector3());
@@ -257,8 +262,8 @@ export function Player({ lerp = THREE.MathUtils.lerp }: PlayerProps) {
   // feet: anything at eye height sits at or above the top of the frame until the
   // mouse moves. Level it once on mount; the controls take over from there.
   useEffect(() => {
-    camera.rotation.set(phone ? 0.32 : 0, 0, 0);
-  }, [camera, phone]);
+    camera.rotation.set(small ? 0.1 : phone ? 0.32 : 0, 0, 0);
+  }, [camera, phone, small]);
   // While wall-walking the camera is built from the wall's own frame, so
   // PointerLockControls (which assumes world Y-up) is switched off and its
   // mouse input handled here instead.
@@ -377,6 +382,7 @@ export function Player({ lerp = THREE.MathUtils.lerp }: PlayerProps) {
   };
 
   useFrame((state, delta) => {
+    if (usePlan.getState().open) return;
     // Rapier's wasm initialises asynchronously, so on a cold load this loop can
     // run a frame or two before <RigidBody> has created the body and populated
     // the ref — which threw "Cannot read properties of null (reading 'linvel')"

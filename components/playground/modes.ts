@@ -48,7 +48,7 @@ export const MODES: Record<ModeId, ModeConfig> = {
     pill: "Free explore",
     title: "Explore the building",
     guideName: "Pip",
-    guide: "Try spinning the model, then pick a floor to peek inside!",
+    guide: "Choose Overhead, then lower the slider to see inside.",
     companion: "\u{1F477}\u{200D}\u2640\uFE0F",
     mission: "Meet your building",
     next: "Draw your own big idea",
