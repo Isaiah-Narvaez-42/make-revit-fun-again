@@ -33,6 +33,21 @@ import PowerupHud from "@/components/world/PowerupHud";
 import { SketchToWorld } from "@/components/sketch-to-3d/SketchToWorld";
 import { PaletteHUD } from "@/components/sketch3d/ui/PaletteHUD";
 import type { ModeId } from "./modes";
+import { useGridPoints } from "@/lib/use-grid-points";
+import { useBuildingStore } from "@/lib/building-store";
+
+function BuildingStatus() {
+  const { isLoading, error, incomplete } = useGridPoints();
+  const select = useBuildingStore(s => s.select);
+  const activeId = useBuildingStore(s => s.activeId);
+  if (!isLoading && !error && !incomplete) return null;
+  return (
+    <div className="building-status" role="status">
+      {isLoading ? "Loading building…" : error ? "Building failed to load." : "Some layers are missing."}
+      {!isLoading && <button type="button" onClick={() => void select(activeId)}>Retry</button>}
+    </div>
+  );
+}
 
 /**
  * First-run nudge inside the viewport. The control mode wins over the activity:
@@ -144,6 +159,7 @@ export function ModelStage() {
             </>
           ) : null}
         </MinecraftViewport>
+        <BuildingStatus />
         {/* Keyboard mode never takes the lock, but the centre of the screen is
             still where the arrow keys aim, so it needs the reticle just as
             much. */}

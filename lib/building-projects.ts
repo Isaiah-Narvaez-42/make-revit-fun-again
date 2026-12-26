@@ -94,20 +94,21 @@ function folderLayers(folder: string): BuildingLayer[] {
  */
 export const BUILT_IN_BUILDINGS: BuildingSource[] = [
   {
-    id: "snowdon",
-    name: "Snowdon Building",
-    detail: "Original · 485,635 points",
-    layers: folderLayers("snowdon"),
+    id: "riverside-school",
+    name: "Snowden Tower",
+    detail: "Vercel default · Riverside School",
+    layers: folderLayers("riverside-school"),
   },
   {
-    id: "riverside-school",
-    name: "Riverside School",
-    detail: "Built in · 10 layers",
-    layers: folderLayers("riverside-school"),
+    id: "snowdon",
+    name: "Snowdon Building",
+    detail: "Alternate · 485,635 points",
+    layers: folderLayers("snowdon"),
   },
 ];
 
-export const DEFAULT_BUILDING_ID = "snowdon";
+// b9f640d called these layers Snowden Tower. 73faacb moved them unchanged.
+export const DEFAULT_BUILDING_ID = BUILT_IN_BUILDINGS[0].id;
 
 export function findBuiltInBuilding(id: string): BuildingSource | undefined {
   return BUILT_IN_BUILDINGS.find((building) => building.id === id);
@@ -120,11 +121,16 @@ export function readActiveBuildingId(): string {
   if (typeof window === "undefined") return DEFAULT_BUILDING_ID;
   // Both the grid loader and the picker must resolve the same initial model.
   const requested = new URLSearchParams(window.location.search).get("building");
-  if (requested === "snowdon-archive") return DEFAULT_BUILDING_ID;
+  if (requested === "snowden-tower") return DEFAULT_BUILDING_ID;
+  if (requested === "snowdon-archive") return "snowdon";
   if (requested && findBuiltInBuilding(requested)) return requested;
   try {
     const saved = window.localStorage.getItem(ACTIVE_BUILDING_KEY);
-    return !saved || saved === "snowdon-archive" ? DEFAULT_BUILDING_ID : saved;
+    // Keep uploaded models. Ignore an old built-in choice until the user
+    // makes a new selection after the fix to the default.
+    if (saved?.startsWith("upload-")) return saved;
+    if (window.localStorage.getItem("mrfa.selection-version") !== "2") return DEFAULT_BUILDING_ID;
+    return saved && findBuiltInBuilding(saved) ? saved : DEFAULT_BUILDING_ID;
   } catch {
     return DEFAULT_BUILDING_ID;
   }
@@ -141,6 +147,7 @@ export function writeActiveBuildingId(id: string) {
   }
   try {
     window.localStorage.setItem(ACTIVE_BUILDING_KEY, id);
+    window.localStorage.setItem("mrfa.selection-version", "2");
   } catch {
     // Private browsing with storage denied. The picker still works, it just
     // forgets the choice on reload.

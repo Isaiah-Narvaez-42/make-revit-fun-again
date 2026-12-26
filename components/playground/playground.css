@@ -2305,3 +2305,13 @@ body:has(.model-stage[data-expanded="true"]) { overflow: hidden; }
   .playground .phone-sheet .control-chip b { display: none; }
   .playground .join-modal input { font-size: 16px; }
 }
+
+.playground .building-status {
+  position: absolute; z-index: 24; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  width: max-content; max-width: 90%; padding: 10px 16px; border-radius: 20px;
+  background: #182138ee; color: white; font: 600 14px var(--body); text-align: center;
+}
+.playground .building-status button {
+  background: white; color: #182138; border: none; border-radius: 14px;
+  margin-left: 10px; padding: 10px 14px; cursor: pointer;
+}

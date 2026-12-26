@@ -41,6 +41,7 @@ type GridState = {
   blockSize: CubeCoords;
   isLoading: boolean;
   error: Error | null;
+  incomplete?: boolean;
 };
 
 const initialState: GridState = {
@@ -83,7 +84,7 @@ async function readLayer(layer: BuildingLayer): Promise<RawPoint[]> {
 export function setBuildingLayers(layers: BuildingLayer[]) {
   autoLoadStarted = true;
   const token = ++loadToken;
-  emit({ ...snapshot, isLoading: true, error: null });
+  emit({ ...initialState });
 
   void (async () => {
     const enabled = layers.filter((layer) => layer.enabled);
@@ -104,7 +105,7 @@ export function setBuildingLayers(layers: BuildingLayer[]) {
 
     if (loaded.length === 0) {
       emit({
-        ...snapshot,
+        ...initialState,
         isLoading: false,
         error: new Error(failures[0] ?? "This building has no layers to show"),
       });
@@ -121,6 +122,7 @@ export function setBuildingLayers(layers: BuildingLayer[]) {
     );
     const prepared = preparePoints(loaded);
     emit({
+      incomplete: failures.length > 0,
       points: prepared.points,
       blockSize: prepared.blockSize,
       isLoading: false,
@@ -249,6 +251,7 @@ export function useGridPoints() {
     blockSize: state.blockSize,
     isLoading: state.isLoading,
     error: state.error,
+    incomplete: state.incomplete,
   };
 }
 

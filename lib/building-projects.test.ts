@@ -3,8 +3,21 @@ import { ACTIVE_BUILDING_KEY, readActiveBuildingId, writeActiveBuildingId } from
 
 afterEach(() => vi.unstubAllGlobals());
 
-it("opens Snowdon by default", () => {
+it("opens the original Snowden Tower export by default", () => {
+  expect(readActiveBuildingId()).toBe("riverside-school");
+  const saved = new Map([[ACTIVE_BUILDING_KEY, "snowdon"]]);
+  const location = new URL("https://example.org/");
+  vi.stubGlobal("window", {location, localStorage: {
+    getItem: (key: string) => saved.get(key),
+    setItem: (key: string, value: string) => saved.set(key, value),
+  }});
+  expect(readActiveBuildingId()).toBe("riverside-school");
+  saved.set(ACTIVE_BUILDING_KEY, "upload-local");
+  expect(readActiveBuildingId()).toBe("upload-local");
+  writeActiveBuildingId("snowdon");
   expect(readActiveBuildingId()).toBe("snowdon");
+  location.search = "?building=snowden-tower";
+  expect(readActiveBuildingId()).toBe("riverside-school");
 });
 
 it("opens shared built-ins ahead of saved choices and preserves other URL parameters", () => {
