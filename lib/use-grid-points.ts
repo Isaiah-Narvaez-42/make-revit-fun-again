@@ -176,7 +176,7 @@ export function axisStep(values: number[]): number {
   return gaps[Math.floor(gaps.length / 2)];
 }
 
-function preparePoints(
+export function preparePoints(
   layers: { layer: PointLayer; raw: RawPoint[] }[],
 ): Pick<GridState, "points" | "blockSize"> {
   if (layers.length === 0) {
@@ -217,7 +217,10 @@ function preparePoints(
   }
 
   const shiftX = -((minX + maxX) / 2) * scale;
-  const shiftY = blockSize[1] / 2 - minY * scale + BUILDING_Y_OFFSET;
+  // Generated designs start at the underside of the finished slab. Only
+  // imported Revit data has the original below-grade datum.
+  const datum = layers[0].layer.design ? 0 : BUILDING_Y_OFFSET;
+  const shiftY = blockSize[1] / 2 - minY * scale + datum;
   const shiftZ = -((minZ + maxZ) / 2) * scale;
 
   const points: GridPoint[] = [];

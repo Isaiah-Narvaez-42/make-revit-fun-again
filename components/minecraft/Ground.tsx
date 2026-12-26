@@ -2,9 +2,13 @@ import { useEffect, useMemo } from "react";
 import * as THREE from "three";
 import {
   CuboidCollider,
+  ConvexHullCollider,
   RigidBody,
   type RigidBodyProps,
 } from "@react-three/rapier";
+import { depths, entranceWedge } from "@/lib/architecture";
+import { useBuildingStore } from "@/lib/building-store";
+import { TARGET_BLOCK_SIZE } from "@/lib/use-grid-points";
 import { SCENE } from "@/lib/palette";
 import { useSceneTheme } from "../world/themeStore";
 
@@ -50,9 +54,34 @@ function useTileTexture() {
   return texture;
 }
 
+// Share the visible wedge vertices with Rapier so the player can walk
+// straight onto the raised slab. There is no face along the ground plane.
+function EntranceRamps({depth}: {depth: number}) {
+  const vertices = useMemo(() => entranceWedge(depth, TARGET_BLOCK_SIZE), [depth]);
+  const geometry = useMemo(() => {
+    const shape = new THREE.BufferGeometry();
+    shape.setAttribute("position", new THREE.BufferAttribute(vertices, 3));
+    shape.setIndex([2,4,3, 3,4,5, 0,4,2, 1,3,5]);
+    const flat = shape.toNonIndexed();
+    flat.computeVertexNormals();
+    shape.dispose();
+    return flat;
+  }, [vertices]);
+  useEffect(() => () => geometry.dispose(), [geometry]);
+  return [0,Math.PI].map(angle => (
+    <group key={angle} rotation-y={angle}>
+      <mesh geometry={geometry} receiveShadow>
+        <meshStandardMaterial color="#a39b8e" roughness={0.9} />
+      </mesh>
+      <ConvexHullCollider args={[vertices]} friction={0} />
+    </group>
+  ));
+}
+
 export function Ground(props: RigidBodyProps) {
   const theme = useSceneTheme();
   const texture = useTileTexture();
+  const depth = useBuildingStore(state => depths[state.activeId]);
   return (
     <RigidBody {...props} type="fixed" colliders={false}>
       <mesh receiveShadow position={[0, 0, 0]} rotation-x={-Math.PI / 2}>
@@ -69,6 +98,7 @@ export function Ground(props: RigidBodyProps) {
           metalness={theme.groundMetalness}
         />
       </mesh>
+      {depth && <EntranceRamps key={depth} depth={depth} />}
       <CuboidCollider args={[PLANE, 2, PLANE]} position={[0, -2, 0]} />
     </RigidBody>
   );
