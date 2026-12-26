@@ -54,6 +54,7 @@ const JUMP_SPEED = 9;
  *  than as texture. Framing the whole 23 would need z≈36, which is far enough
  *  that the model stops feeling like somewhere you are standing. */
 const SPAWN_POSITION: [number, number, number] = [0, 8, 26];
+const PHONE_START: [number, number, number] = [0, 2, 47];
 /** Vertical speed under the fly powerup, up or down. */
 const FLY_SPEED = 6;
 /** Climb rate under the monkey powerup. Slower than a jump, so scaling the
@@ -198,6 +199,8 @@ export function Player({ lerp = THREE.MathUtils.lerp }: PlayerProps) {
   const headWasTracked = useRef(false);
   // Fist-orbit state.
   const { scene, camera } = useThree();
+  const phone = typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
+  const start = phone ? PHONE_START : SPAWN_POSITION;
   // PointerLockControls, registered with makeDefault in App.
   const orbitWas = useRef(false);
   const orbitTarget = useRef(new THREE.Vector3());
@@ -241,11 +244,11 @@ export function Player({ lerp = THREE.MathUtils.lerp }: PlayerProps) {
     // Token 0 is the initial mount, where <RigidBody position> already applies.
     if (respawnToken === 0 || !ref.current) return;
     ref.current.setTranslation(
-      { x: SPAWN_POSITION[0], y: SPAWN_POSITION[1], z: SPAWN_POSITION[2] },
+      { x: start[0], y: start[1], z: start[2] },
       true,
     );
     ref.current.setLinvel({ x: 0, y: 0, z: 0 }, true);
-  }, [respawnToken]);
+  }, [respawnToken, start]);
   // SceneCanvas is shared with the Rhino viewer, so its camera is authored for
   // an orbit view — positioned at [32, 24, 32] looking at the origin, which
   // bakes in a ~30° downward pitch. The frame loop below only ever writes camera
@@ -254,8 +257,8 @@ export function Player({ lerp = THREE.MathUtils.lerp }: PlayerProps) {
   // feet: anything at eye height sits at or above the top of the frame until the
   // mouse moves. Level it once on mount; the controls take over from there.
   useEffect(() => {
-    camera.rotation.set(0, 0, 0);
-  }, [camera]);
+    camera.rotation.set(phone ? 0.32 : 0, 0, 0);
+  }, [camera, phone]);
   // While wall-walking the camera is built from the wall's own frame, so
   // PointerLockControls (which assumes world Y-up) is switched off and its
   // mouse input handled here instead.
@@ -438,7 +441,7 @@ export function Player({ lerp = THREE.MathUtils.lerp }: PlayerProps) {
     }
     // update axe — hidden while Laser Tag holds the world, so the diamond axe
     // doesn't float alongside the laser gun.
-    axe.current.visible = !laserTagState.active;
+    axe.current.visible = !laserTagState.active && !phone;
     // children[0] is whatever HeldItem rendered — the axe, or the player's
     // newest creation. It is momentarily ABSENT while a creation's GLB
     // downloads and Suspense swaps the subtree, and an unguarded read throws
@@ -832,7 +835,7 @@ export function Player({ lerp = THREE.MathUtils.lerp }: PlayerProps) {
         colliders={false}
         mass={1}
         type="dynamic"
-        position={SPAWN_POSITION}
+        position={start}
         enabledRotations={[false, false, false]}
       >
         <CapsuleCollider

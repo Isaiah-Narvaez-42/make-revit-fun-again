@@ -16,7 +16,9 @@ it("opens shared built-ins ahead of saved choices and preserves other URL parame
     history: { replaceState },
     localStorage: { getItem: () => "riverside-school", setItem },
   });
-  expect(readActiveBuildingId()).toBe("snowdon-archive");
+  expect(readActiveBuildingId()).toBe("snowdon");
+  location.search = "?mode=play&building=snowdon";
+  expect(readActiveBuildingId()).toBe("snowdon");
   writeActiveBuildingId("snowdon");
   expect(setItem).toHaveBeenCalledWith(ACTIVE_BUILDING_KEY, "snowdon");
   expect(replaceState.mock.calls[0][2].search).toBe("?mode=play&building=snowdon");

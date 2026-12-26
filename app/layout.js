@@ -22,6 +22,8 @@ const fredoka = Fredoka({
   subsets: ["latin"],
 });
 
+export const viewport = { width: "device-width", initialScale: 1, viewportFit: "cover" };
+
 export const metadata = {
   title: "Make Revit Fun Again",
   description:

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useSyncExternalStore, type PointerEvent } from "react";
+import { ArrowBigUp, Box, Crosshair, Pickaxe } from "lucide-react";
 import { useStore } from "zustand";
 import { creationStore } from "@/components/sketch-to-3d/core/creationStore";
 import { resetTouch, touchAction, touchInput } from "@/components/controls/touchInput";
@@ -89,15 +90,15 @@ export function TouchControls({ laser, onPlay }: { laser: boolean; onPlay: () =>
           touchInput.x = touchInput.y = 0;
           if (pad.current) pad.current.style.transform = "";
         }}>
-        <div ref={pad}>✥</div>
+        <div ref={pad}><span /></div>
       </div>
       <div className="touch-actions">
-        {!laser && <button type="button" onClick={() => touchAction(2)}>Place</button>}
-        <button type="button" onClick={() => touchAction(0)}>{laser ? "Fire" : "Break"}</button>
-        <button type="button" onPointerDown={(e) => {
+        {!laser && <button type="button" aria-label="Place" onClick={() => touchAction(2)}><Box size={21}/></button>}
+        <button type="button" aria-label={laser ? "Fire" : "Break"} onClick={() => touchAction(0)}>{laser ? <Crosshair size={23}/> : <Pickaxe size={21}/>}</button>
+        <button type="button" aria-label="Jump" onPointerDown={(e) => {
           e.currentTarget.setPointerCapture(e.pointerId);
           touchInput.jump = true;
-        }} onLostPointerCapture={() => { touchInput.jump = false; }}>Jump</button>
+        }} onLostPointerCapture={() => { touchInput.jump = false; }}><ArrowBigUp size={26} fill="currentColor"/></button>
       </div>
     </div>
   );

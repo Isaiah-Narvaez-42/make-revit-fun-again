@@ -185,7 +185,7 @@ function Instances({
       {shape === "rock" && <icosahedronGeometry args={[1, 0]} />}
       {shape === "dune" && <sphereGeometry args={[1, 12, 6]} />}
       {shape === "mesa" && <cylinderGeometry args={[0.72, 1, 1, 7]} />}
-      <meshStandardMaterial vertexColors roughness={roughness} metalness={0} />
+      <meshStandardMaterial roughness={roughness} metalness={0} />
     </instancedMesh>
   );
 }

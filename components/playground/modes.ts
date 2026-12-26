@@ -46,7 +46,7 @@ export const EXTRA_MODES: ModeId[] = ["lasertag", "race"];
 export const MODES: Record<ModeId, ModeConfig> = {
   explore: {
     pill: "Free explore",
-    title: "The whole school is yours!",
+    title: "Explore the building",
     guideName: "Pip",
     guide: "Try spinning the model, then pick a floor to peek inside!",
     companion: "\u{1F477}\u{200D}\u2640\uFE0F",
@@ -87,7 +87,7 @@ export const MODES: Record<ModeId, ModeConfig> = {
   },
   lasertag: {
     pill: "Laser tag scan",
-    title: "Scan-bots are loose in the school!",
+    title: "Scan-bots are loose in the building!",
     guideName: "Volt",
     guide:
       "Click the model to take aim, then click to fire. Sweep the courtyards—they wander!",
@@ -255,7 +255,7 @@ export function getMission(mode: ModeId, progress: PlayProgress): MissionStep[] 
   }
 
   return [
-    { title: "Say hello!", detail: "Open the live school model", done: true },
+    { title: "Say hello!", detail: "Open the building model", done: true },
     {
       title: "Spin it around",
       detail: "Drag anywhere on the model",

@@ -17,6 +17,7 @@ import FloodHud from "@/components/world/FloodHud";
 import { MinecraftViewport } from "./MinecraftViewport";
 import { useThemeStore } from "@/components/world/themeStore";
 import { TouchControls, useTouchScreen } from "./TouchControls";
+import { PhoneMenu } from "./PhoneMenu";
 import { MiniMap } from "./MiniMap";
 import { MODES } from "./modes";
 import { usePlayground } from "./playground-context";
@@ -88,6 +89,7 @@ export function ModelStage() {
       className="model-stage"
       aria-label="Interactive architectural model"
     >
+      <PhoneMenu />
       <div className="stage-top">
         <div>
           <span className="mode-pill">{config.pill}</span>
@@ -126,7 +128,7 @@ export function ModelStage() {
         data-control={control}
       >
         <MinecraftViewport
-          fov={fov}
+          fov={touch ? Math.min(85, fov + 20) : fov}
           sceneEpoch={sceneEpoch}
           onPlay={markSpun}
           touch={touch}

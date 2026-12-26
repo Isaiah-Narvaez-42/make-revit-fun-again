@@ -96,14 +96,8 @@ export const BUILT_IN_BUILDINGS: BuildingSource[] = [
   {
     id: "snowdon",
     name: "Snowdon Building",
-    detail: "Standard · 485,635 points",
+    detail: "Original · 485,635 points",
     layers: folderLayers("snowdon"),
-  },
-  {
-    id: "snowdon-archive",
-    name: "Snowdon · Archive",
-    detail: "Fine grid · 918,251 points",
-    layers: folderLayers("snowdon-archive"),
   },
   {
     id: "riverside-school",
@@ -126,9 +120,11 @@ export function readActiveBuildingId(): string {
   if (typeof window === "undefined") return DEFAULT_BUILDING_ID;
   // Both the grid loader and the picker must resolve the same initial model.
   const requested = new URLSearchParams(window.location.search).get("building");
+  if (requested === "snowdon-archive") return DEFAULT_BUILDING_ID;
   if (requested && findBuiltInBuilding(requested)) return requested;
   try {
-    return window.localStorage.getItem(ACTIVE_BUILDING_KEY) ?? DEFAULT_BUILDING_ID;
+    const saved = window.localStorage.getItem(ACTIVE_BUILDING_KEY);
+    return !saved || saved === "snowdon-archive" ? DEFAULT_BUILDING_ID : saved;
   } catch {
     return DEFAULT_BUILDING_ID;
   }

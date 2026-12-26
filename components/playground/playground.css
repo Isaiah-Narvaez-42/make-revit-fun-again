@@ -2198,3 +2198,110 @@ body:has(.model-stage[data-expanded="true"]) { overflow: hidden; }
 @media (max-height: 540px) {
   .playground .laser-setup { max-height: calc(100dvh - 185px); }
 }
+
+/* Small screens use the model as the entire play surface. Keep controls
+   inside the safe area while letting the scene extend behind the cutout. */
+.playground .phone-ui { display: none; }
+.playground .walk-pad div { height: 100%; display: grid; place-items: center; }
+.playground .walk-pad div span {
+  width: 44%; aspect-ratio: 1; border-radius: 50%;
+  background: #ffffffd9; box-shadow: 0 3px 9px #13213e40;
+}
+@media (max-width: 650px), (max-height: 550px) and (max-width: 1100px), (pointer: coarse) and (max-width: 1100px) {
+  .playground {
+    --edge-l: max(14px, env(safe-area-inset-left));
+    --edge-r: max(14px, env(safe-area-inset-right));
+    --edge-t: max(10px, env(safe-area-inset-top));
+    --edge-b: max(14px, env(safe-area-inset-bottom));
+    --glass: rgba(20, 31, 54, .72);
+    height: 100dvh; min-height: 0; overflow: hidden;
+  }
+  .playground .topbar, .playground .activity-rail, .playground .mission-panel,
+  .playground .stage-top, .playground .model-stage > .stage-toolbar,
+  .playground .stage-themes, .playground .zoom-controls,
+  .playground .gesture-tracker > button, .playground .orbit-hint { display: none; }
+  .playground .workspace, .playground .model-stage,
+  .playground .model-stage[data-expanded], .playground .model-viewport {
+    display: block; width: 100%; height: 100%; min-height: 0; max-height: none;
+    margin: 0; padding: 0; border: 0; border-radius: 0; overflow: hidden;
+  }
+  .playground .model-stage[data-expanded="true"] { height: 100dvh; }
+  .playground .phone-ui { display: contents; }
+  .playground .phone-menu, .playground .phone-expand, .playground .model-viewport .map-toggle,
+  .playground .model-viewport:has(.touch-controls) .map-toggle {
+    position: absolute; z-index: 25; top: var(--edge-t); bottom: auto;
+    display: flex; align-items: center; justify-content: center;
+    height: 44px; width: 44px; padding: 0; border-radius: 50%;
+    background: var(--glass); color: white; border: 1px solid #ffffff4d;
+    box-shadow: 0 2px 6px #1923431f;
+  }
+  .playground .phone-menu {
+    left: var(--edge-l); width: auto; max-width: calc(100% - var(--edge-l) - var(--edge-r) - 110px);
+    border-radius: 24px; padding: 0 15px; gap: 9px; font: 700 14px var(--body);
+  }
+  .playground .phone-menu svg { flex: none; }
+  .playground .phone-menu span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .playground .phone-expand { right: var(--edge-r); }
+  .playground .model-viewport .map-toggle, .playground .model-viewport:has(.touch-controls) .map-toggle {
+    right: calc(var(--edge-r) + 52px);
+  }
+  .playground .model-viewport:has(.touch-controls) .world-hud-stars,
+  .playground .world-hud-stars {
+    left: var(--edge-l); top: calc(var(--edge-t) + 50px); bottom: auto;
+  }
+  .playground .world-hud-stars span:nth-child(3) { display: none; }
+  .playground .model-viewport:has(.touch-controls) .world-hud-water {
+    left: var(--edge-l); top: calc(var(--edge-t) + 82px); bottom: auto;
+  }
+  .playground .mode-lasertag .world-hud-stars, .playground .mode-race .world-hud-stars { display: none; }
+  .playground .mode-race:has(.touch-controls) .world-hud-water { top: calc(var(--edge-t) + 50px); }
+  .playground .laser-hud { top: calc(var(--edge-t) + 50px); left: var(--edge-l); }
+  .playground .laser-setup { max-height: calc(100dvh - var(--edge-t) - var(--edge-b) - 58px); }
+  .playground .touch-controls { left: var(--edge-l); right: var(--edge-r); bottom: var(--edge-b); }
+  .playground .walk-pad {
+    width: clamp(86px, 28vmin, 114px); height: auto; aspect-ratio: 1;
+    background: #1c294644; border: 2px solid #ffffffa8;
+  }
+  .playground .walk-pad div { width: 100%; height: 100%; line-height: 1; }
+  .playground .touch-actions { gap: 8px; align-items: flex-end; }
+  .playground .touch-actions button { width: 48px; height: 48px; background: var(--glass); border: 1px solid #fff9; }
+  .playground .touch-actions button:last-child { width: 58px; height: 58px; background: #514bc4ed; }
+  .playground .touch-actions button:active { background: #238167; }
+  .playground .phone-sheet {
+    position: fixed; inset: 0; margin: auto; width: min(385px, 94vw);
+    max-height: calc(100dvh - var(--edge-t) - var(--edge-b));
+    border: 0; border-radius: 22px; padding: 0; color: var(--ink); background: #fafaf8;
+    overflow-y: auto; overscroll-behavior: contain; box-shadow: 0 18px 60px #07112b55;
+  }
+  .playground .phone-sheet::backdrop { background: #101b3666; }
+  .playground .phone-content { padding: 0 16px 18px; }
+  .playground .phone-content header {
+    display: flex; align-items: center; justify-content: space-between;
+    position: sticky; top: 0; z-index: 2; background: #fafaf8; padding: 10px 0;
+  }
+  .playground .phone-content h2 { font: 600 24px var(--display); }
+  .playground .phone-content h3 { margin: 16px 0 8px; font: 700 13px var(--body); color: #545979; }
+  .playground .phone-content header + h3 { margin-top: 0; }
+  .playground .phone-content p { font: 500 14px/1.4 var(--body); }
+  .playground .phone-content button {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    min-width: 44px; min-height: 44px; padding: 8px 10px; border-radius: 14px;
+    font: 700 13px var(--body); background: white; border: 1px solid #dddfea;
+  }
+  .playground .phone-content button[aria-pressed="true"] { background: #eaeaff; color: #4342af; border-color: #7776d6; }
+  .playground .phone-content .phone-building { width: 100%; justify-content: space-between; margin-bottom: 6px; }
+  .playground .phone-building span { overflow-wrap: anywhere; }
+  .playground .phone-options { display: flex; flex-wrap: wrap; gap: 6px; }
+  .playground .phone-options svg { width: 19px; height: 19px; stroke: currentColor; fill: none; stroke-width: 2; }
+  .playground .phone-themes { position: static; margin-top: 10px; align-items: flex-start; }
+  .playground .phone-themes > div { padding: 4px; flex-wrap: wrap; box-shadow: none; }
+  .playground .phone-themes > p, .playground .phone-themes > div > span { display: none; }
+  .playground .phone-themes button[role="radio"] { min-width: 36px; min-height: 36px; border-radius: 50%; }
+  .playground .phone-sheet .stage-toolbar { height: auto; padding: 10px 0 0; overflow: visible; }
+  .playground .phone-sheet .toolbar-inner { min-width: 0; width: 100%; flex-direction: column; align-items: flex-start; }
+  .playground .phone-sheet .tool-group { flex-wrap: wrap; gap: 6px; padding: 0; border: none; }
+  .playground .phone-sheet .tool-label { display: none; }
+  .playground .phone-sheet .color-dot { min-width: 28px; min-height: 28px; background: var(--ink); }
+  .playground .phone-sheet .control-chip b { display: none; }
+  .playground .join-modal input { font-size: 16px; }
+}

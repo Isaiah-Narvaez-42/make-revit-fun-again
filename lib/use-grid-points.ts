@@ -252,8 +252,15 @@ export function useGridPoints() {
   };
 }
 
+// The map, pickups, bots and renderer all read the same immutable model snapshot.
+const coordinateCache = new WeakMap<GridPoint[], Array<{
+  id: string; position: CubeCoords; color: string; layer: string;
+}>>();
 export function occupiedPointCoords(points: GridPoint[] | undefined) {
-  return (points ?? [])
+  if (!points) return [];
+  const cached = coordinateCache.get(points);
+  if (cached) return cached;
+  const coordinates = points
     .filter((point) => point.occupied !== false)
     .map((point) => ({
       id: point.id,
@@ -261,6 +268,8 @@ export function occupiedPointCoords(points: GridPoint[] | undefined) {
       color: point.color,
       layer: point.layer,
     }));
+  coordinateCache.set(points, coordinates);
+  return coordinates;
 }
 
 export function neighborPosition(

@@ -21,6 +21,7 @@ import { useBuildingStore } from "@/lib/building-store";
 import { SCENE } from "@/lib/palette";
 import { useGestureStore } from "../gesture/store";
 import { laserTagState } from "../lasertag/laserTagStore";
+import { renderRuns } from "./render-runs";
 import { BreakDebris, spawnBreakDebris } from "./break-fx";
 import { playBreak, playPlace } from "@/components/world/sfx";
 import { playerOrigin } from "./player-origin";
@@ -272,34 +273,37 @@ function InstancedCubes({
   const removeCubes = useCubeStore((state) => state.removeCubes);
   const [hovered, setHovered] = useState<number | null>(null);
 
+  const voxelIndex = useMemo(() => buildVoxelIndex(cubes, size), [cubes, size]);
+  const runs = useMemo(() => renderRuns(cubes, voxelIndex), [cubes, voxelIndex]);
+
   // The instance buffer only ever grows; shrinking it would remount the mesh on
   // every break. `mesh.count` below is what actually hides removed instances.
-  const [capacity, setCapacity] = useState(Math.max(cubes.length, 1));
-  if (cubes.length > capacity) {
+  const [capacity, setCapacity] = useState(Math.max(runs.length, 1));
+  if (runs.length > capacity) {
     // Leave room for successive placements without rebuilding the mesh each time.
-    setCapacity(Math.max(cubes.length, Math.ceil(capacity * 1.1)));
+    setCapacity(Math.max(runs.length, Math.ceil(capacity * 1.1)));
   }
 
   useLayoutEffect(() => {
     const mesh = meshRef.current;
     if (!mesh) return;
-    for (let i = 0; i < cubes.length; i++) {
-      dummy.position.set(...cubes[i].position);
+    for (let i = 0; i < runs.length; i++) {
+      const { start, axis, low, high } = runs[i];
+      dummy.position.set(...cubes[start].position);
+      dummy.position.setComponent(axis, cubes[start].position[axis] + (low + high) * size[axis] / 2);
+      dummy.scale.set(1, 1, 1).setComponent(axis, high - low + 1);
       dummy.updateMatrix();
       mesh.setMatrixAt(i, dummy.matrix);
-      mesh.setColorAt(i, tint.set(cubes[i].color));
+      mesh.setColorAt(i, tint.set(cubes[start].color));
     }
-    mesh.count = cubes.length;
+    mesh.count = runs.length;
     mesh.instanceMatrix.needsUpdate = true;
     // `setColorAt` creates the attribute on first use, so this can't be hoisted.
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     // InstancedMesh.raycast rejects against the instance bounding sphere first,
     // so it has to be refreshed or newly-placed cubes become unpickable.
     mesh.computeBoundingSphere();
-  }, [cubes]);
-
-  // Cell -> instance lookup for crosshair picking, rebuilt with the world.
-  const voxelIndex = useMemo(() => buildVoxelIndex(cubes, size), [cubes, size]);
+  }, [cubes, runs, size]);
 
   // The pointerdown handler needs the pick synchronously, and React state is a
   // frame behind, so the authoritative copy lives in a ref. `hovered` exists
