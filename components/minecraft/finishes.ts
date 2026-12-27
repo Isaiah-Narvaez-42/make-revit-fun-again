@@ -9,9 +9,10 @@ export const finishOf = (layer?:string) => finishes[layer ?? ""] ?? 0;
 // Project from world coordinates so split runs and smashed edges line up.
 // fwidth filters the fine joints as the camera backs away.
 export const architecturalFinish: MeshStandardMaterial["onBeforeCompile"] = shader => {
+  shader.uniforms.fallTime = fallTime;
   shader.uniforms.cutHeight = cutHeight;
   const vars = "uniform float cutHeight; varying vec3 vSite; varying vec3 vAxis; varying float vFinish;\n";
-  shader.vertexShader = vars + "attribute float finishId;\n" + shader.vertexShader.replace(
+  shader.vertexShader = vars + "attribute float finishId; attribute vec2 fall; uniform float fallTime;\n" + shader.vertexShader.replace(
     "#include <begin_vertex>", `#include <begin_vertex>
     vSite = (modelMatrix * instanceMatrix * vec4(position,1.)).xyz;
     float bottom = instanceMatrix[3].y - abs(position.y)*instanceMatrix[1].y;
@@ -19,6 +20,8 @@ export const architecturalFinish: MeshStandardMaterial["onBeforeCompile"] = shad
       transformed.y -= (vSite.y-cutHeight)/instanceMatrix[1].y;
       vSite.y = cutHeight;
     }
+    float age = max(0., fallTime - fall.y);
+    transformed.y += max(0., fall.x - 15.*age*age) / instanceMatrix[1].y;
     vAxis = abs(normal);
     vFinish = finishId;`);
   shader.fragmentShader = vars + shader.fragmentShader.replace("#include <color_fragment>", `#include <color_fragment>
@@ -50,3 +53,5 @@ export const architecturalFinish: MeshStandardMaterial["onBeforeCompile"] = shad
 };
 
 export const cutHeight = {value:1e7};
+
+export const fallTime = {value:0};

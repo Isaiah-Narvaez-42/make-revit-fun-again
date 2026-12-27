@@ -113,7 +113,7 @@ export function designBuilding(id:string) {
         box("A-FLOR",-22,22,y,y,-21,21);
         box(null,-20,-14,y,y,-12,6);
       }
-      if(level<2) for(let i=1;i<=13;i++) box("S-STRS",-20,-14,y+i,y+i,13-2*i,14-2*i);
+      if(level<2) for(let i=1;i<=13;i++) box("S-STRS",-20,-14,y+Math.max(1,i-1),y+i,13-2*i,14-2*i);
       box("wood",7,7,y+1,y+12,-21,11);
       box(null,7,7,y+1,y+9,-2,4);
       box("wood",11,18,y+1,y+2,-16,-12);

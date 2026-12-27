@@ -1,7 +1,7 @@
 import type { CubeCoords } from "@/lib/use-grid-points";
 import { buildVoxelIndex, cellKey, cellOf } from "./voxel-pick";
 
-export type Brick = { position: CubeCoords; color: string; layer?: string };
+export type Brick = { position: CubeCoords; color: string; layer?: string; drop?: number; start?: number };
 export const keyOf = (x: number,y: number,z: number) =>
   `${x.toFixed(4)},${y.toFixed(4)},${z.toFixed(4)}`;
 
@@ -39,7 +39,7 @@ export function createSections(source: Brick[], size: CubeCoords, playerColor: s
   };
   groups.forEach((_,id) => refresh(id));
   let previous: ReadonlySet<string> = new Set();
-  function sync(removed: ReadonlySet<string>, added: CubeCoords[]) {
+  function sync(removed: ReadonlySet<string>, added: CubeCoords[], settled: ReadonlyMap<string,Brick> = new Map()) {
     const dirty = new Set<number>();
     function toggle(i: number, show: boolean) {
       const p = cubes[i].position;
@@ -54,7 +54,7 @@ export function createSections(source: Brick[], size: CubeCoords, playerColor: s
       dirty.add(section(p));
     }
     const wanted = new Set(added.map(p => keyOf(...p)));
-    for (const [key,i] of inserted) if (!wanted.has(key)) {
+    for (const [key,i] of inserted) if (!wanted.has(key) && settled.get(key) !== cubes[i]) {
       toggle(i,false);
       inserted.delete(key);
       free.push(i);
@@ -73,6 +73,13 @@ export function createSections(source: Brick[], size: CubeCoords, playerColor: s
       if (original.has(key) || inserted.has(key) || index.cells.has(address(p))) continue;
       const i = free.pop() ?? cubes.length;
       cubes[i] = { position:p, color:playerColor, layer:"wood" };
+      inserted.set(key,i);
+      toggle(i,true);
+    }
+    for (const [key, brick] of settled) {
+      if (inserted.has(key) || index.cells.has(address(brick.position))) continue;
+      const i = free.pop() ?? cubes.length;
+      cubes[i] = brick;
       inserted.set(key,i);
       toggle(i,true);
     }

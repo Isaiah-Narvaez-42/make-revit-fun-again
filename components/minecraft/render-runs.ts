@@ -1,7 +1,7 @@
 import { cellKey, cellOf, type VoxelIndex } from "./voxel-pick";
 import type { CubeCoords } from "@/lib/use-grid-points";
 
-type Brick = { position: CubeCoords; color: string; layer?: string };
+import type { Brick } from "./sections";
 
 // Only the draw buffer is compacted. Picking, editing and collisions retain
 // individual bricks. Validate physical adjacency even for off-grid imports.
@@ -22,7 +22,7 @@ export function renderRuns(cubes: Brick[], index: VoxelIndex) {
           const offset = distance + direction;
           cell[axis] = base + offset;
           const j = index.cells.get(cellKey(...cell));
-          if (j === undefined || used[j] || cubes[j].layer !== cubes[i].layer || cubes[j].color !== color) break;
+          if (j === undefined || used[j] || cubes[j].drop !== cubes[i].drop || cubes[j].start !== cubes[i].start || cubes[j].layer !== cubes[i].layer || cubes[j].color !== color) break;
           const target = cubes[j].position;
           if (target.some((v, k) => Math.abs(v - position[k] - (k === axis ? offset * step : 0)) > 1e-7)) break;
           used[j] = 1;

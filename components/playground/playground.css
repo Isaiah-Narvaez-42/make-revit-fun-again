@@ -2350,3 +2350,38 @@ body:has(.model-stage[data-expanded="true"]) { overflow: hidden; }
 }
 .playground .model-viewport :is(canvas, img, svg) { -webkit-user-drag: none; }
 .playground .scene-canvas-wrap, .playground .scene-canvas-wrap canvas { touch-action: none; }
+
+.playground .block-dialog {
+  width: min(390px, 94vw); max-height: 90dvh; margin: auto; padding: 0;
+  color: #232844; border: none; border-radius: 22px; background: #fafaf8;
+  box-shadow: 0 16px 60px #101b3640;
+}
+.playground .block-dialog::backdrop { background:#101b3666 }
+.playground .block-dialog > div { padding: 18px }
+.playground .block-dialog header, .playground .block-option, .playground .block-buttons {
+  display:flex; align-items:center; justify-content:space-between; gap:10px;
+}
+.playground .block-dialog header { margin-bottom:12px; font:700 23px var(--display) }
+.playground .block-dialog header button { display:grid; place-items:center; height:44px; width:44px }
+.playground .block-settings { padding: 10px 14px; background:white; border-radius:16px; border:1px solid #dddfea }
+.playground .block-option { font:700 16px var(--body); min-height:46px; color:#232844 }
+.playground .block-settings p { margin: 3px 0 10px; font:500 13px/1.4 var(--body); color:#545979 }
+.playground .block-settings p:last-child { margin:8px 0 2px }
+.playground .block-option input[type=number] {
+  padding:6px; width:84px; min-height:44px; text-align:center; font:700 17px var(--body);
+  border:1px solid #a6abc4; border-radius:12px; background:#fafafe; color:#232844;
+}
+.playground .block-option input[role=switch] {
+  appearance:none; width:52px; height:30px; padding:3px; margin:0;
+  background:#a3a9bb; border-radius:20px; cursor:pointer; flex:none;
+}
+.playground .block-option input[role=switch]::before {
+  content:""; display:block; height:24px; width:24px; border-radius:50%; background:white;
+}
+.playground .block-option input[role=switch]:checked { background:#514bc4 }
+.playground .block-option input[role=switch]:checked::before { transform:translateX(22px) }
+.playground .block-buttons button {
+  min-height:44px; border-radius:12px; padding: 8px 12px; font:700 14px var(--body);
+  color:#444499; background:#eeefff; cursor:pointer;
+}
+.playground .block-buttons button:last-child { color:white; background:#514bc4; flex:1 }

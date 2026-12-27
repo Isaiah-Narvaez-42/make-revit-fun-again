@@ -1,3 +1,5 @@
+import { useDemolition } from "./demolition";
+import { settle } from "./settle";
 import { StaticShadows } from "../canvas/StaticShadows";
 import { usePlan } from "./overhead";
 import { listenTouchAction } from "../controls/touchInput";
@@ -25,7 +27,7 @@ import { SCENE } from "@/lib/palette";
 import { useGestureStore } from "../gesture/store";
 import { laserTagState } from "../lasertag/laserTagStore";
 import { createSections, keyOf, type Brick as CubeInstance } from "./sections";
-import { architecturalFinish, finishOf } from "./finishes";
+import { architecturalFinish, finishOf, fallTime } from "./finishes";
 import { renderRuns } from "./render-runs";
 import { BreakDebris, spawnBreakDebris } from "./break-fx";
 import { playBreak, playPlace } from "@/components/world/sfx";
@@ -50,8 +52,7 @@ import type { EditOp } from "../multiplayer/core/protocol";
 // How far the player can reach to break or place, in world units. Also caps the
 // per-frame raycast, so a block across the map can't be edited by aiming at it.
 const REACH = 8;
-/** Extra bricks removed with the one you aim at. */
-const BREAK_NEIGHBORS = 10;
+
 
 const dummy = new THREE.Object3D();
 const tint = new THREE.Color();
@@ -61,6 +62,7 @@ const tint = new THREE.Color();
 const viewDir = new THREE.Vector3();
 
 type CubeStore = {
+  settled: ReadonlyMap<string,CubeInstance>;
   added: CubeCoords[];
   /** Coordinate keys subtracted from the merged set — see `removeCube`. */
   removed: ReadonlySet<string>;
@@ -82,10 +84,12 @@ type CubeStore = {
 // behaviour and every existing test are unchanged.
 export const useCubeStore = create<CubeStore>((set) => ({
   added: [],
+  settled: new Map(),
   removed: new Set<string>(),
   addCube: (x, y, z) => {
     set((state) => {
       const key = keyOf(x, y, z);
+      if (state.settled.has(key)) return state;
       // Placing where something was broken un-breaks it, rather than stacking a
       // duplicate that the mask would immediately hide again.
       const removed = new Set(state.removed);
@@ -108,7 +112,7 @@ export const useCubeStore = create<CubeStore>((set) => ({
   },
   // Local only, and deliberately not published: the coordinates mean nothing
   // in the building the other players are still standing in.
-  reset: () => set({ added: [], removed: new Set<string>() }),
+  reset: () => set({ added: [], removed: new Set<string>(), settled: new Map() }),
 }));
 
 /**
@@ -137,15 +141,18 @@ export function applyRemoteEdit(op: EditOp) {
 function maskRemoved(state: CubeStore, positions: CubeCoords[]) {
   const removed = new Set(state.removed);
   const keys = new Set<string>();
+  const settled = new Map(state.settled);
   for (const coords of positions) {
     const key = keyOf(...coords);
     keys.add(key);
+    settled.delete(key);
     // Seeded cubes arrive from the loaded point files, so they can't be
     // spliced out at the source. Deletion is recorded as a mask instead,
     // and the merge step subtracts it.
     removed.add(key);
   }
   return {
+    settled,
     added: state.added.filter((coords) => !keys.has(keyOf(...coords))),
     removed,
   };
@@ -255,8 +262,17 @@ const Section = memo(function Section({ bricks, size }: { bricks: CubeInstance[]
       attribute = new THREE.InstancedBufferAttribute(new Float32Array(capacity),1);
       mesh.geometry.setAttribute("finishId", attribute);
     }
+    let falls = mesh.geometry.getAttribute("fall");
+    if (!falls || falls.count !== capacity) {
+      falls = new THREE.InstancedBufferAttribute(new Float32Array(capacity*2),2);
+      mesh.geometry.setAttribute("fall", falls);
+    }
+    let maxDrop = 0;
     for (let i = 0; i < runs.length; i++) {
       const { start, axis, low, high } = runs[i];
+      const brick = cubes[start];
+      falls.setXY(i, brick.drop ?? 0, brick.start ?? 0);
+      maxDrop = Math.max(maxDrop, brick.drop ?? 0);
       attribute.setX(i, finishOf(cubes[start].layer));
       dummy.position.set(...cubes[start].position);
       dummy.position.setComponent(axis, cubes[start].position[axis] + (low + high) * size[axis] / 2);
@@ -265,6 +281,7 @@ const Section = memo(function Section({ bricks, size }: { bricks: CubeInstance[]
       mesh.setMatrixAt(i, dummy.matrix);
       mesh.setColorAt(i, tint.set(cubes[start].color));
     }
+    falls.needsUpdate = true;
     attribute.needsUpdate = true;
     mesh.count = runs.length;
     mesh.instanceMatrix.needsUpdate = true;
@@ -273,6 +290,7 @@ const Section = memo(function Section({ bricks, size }: { bricks: CubeInstance[]
     // InstancedMesh.raycast rejects against the instance bounding sphere first,
     // so it has to be refreshed or newly-placed cubes become unpickable.
     mesh.computeBoundingSphere();
+    if (mesh.boundingSphere) mesh.boundingSphere.radius += maxDrop;
   }, [capacity, cubes, runs, size]);
 
   return (
@@ -298,6 +316,7 @@ const Section = memo(function Section({ bricks, size }: { bricks: CubeInstance[]
 function InstancedCubes({ world, size }: {
   world: World; size: CubeCoords;
 }) {
+  useGravity(world);
   const { cubes, index: voxelIndex } = world;
   const [snapshot,setSnapshot] = useState(() => ({ world, chunks:new Map(world.chunks) }));
   const chunks = snapshot.world === world ? snapshot.chunks : world.chunks;
@@ -324,8 +343,8 @@ function InstancedCubes({ world, size }: {
   }, []);
 
   useLayoutEffect(() => {
-    function sync({removed, added}: CubeStore) {
-      if (world.sync(removed, added) || snapshot.world !== world) {
+    function sync({removed, added, settled}: CubeStore) {
+      if (world.sync(removed, added, settled) || snapshot.world !== world) {
         clearHit();
         setSnapshot({world, chunks:new Map(world.chunks)});
       }
@@ -350,15 +369,17 @@ function InstancedCubes({ world, size }: {
     (index: number) => {
       const target = cubes[index];
       if (!target) return;
-      const cluster = breakCluster(target, cubes, voxelIndex, BREAK_NEIGHBORS);
+      const cluster = breakCluster(target, cubes, voxelIndex, useDemolition.getState().count - 1);
       removeCubes(cluster.map((cube) => cube.position));
-      spawnBreakDebris(cluster, size);
+      spawnBreakDebris(cluster.slice(0,24), size);
       playBreak(cluster.length);
     },
     [removeCubes, voxelIndex, cubes, size],
   );
 
-  useFrame(() => {
+  useFrame((_,delta) => {
+    // Large geometry uploads should not skip the entire drop on slow devices.
+    fallTime.value += Math.min(delta, 0.05);
     // Consumed up front, even when nothing is under the crosshair: a queued
     // break that missed should be dropped, not held until the player happens to
     // aim at a block later.
@@ -542,4 +563,60 @@ function NearbyColliders({
       ))}
     </RigidBody>
   );
+}
+
+// Keep support searches off the input/render thread. Never apply an old
+// answer after an edit, a model change, a restore or a disabled toggle.
+function useGravity(world: World) {
+  const gravity = useDemolition(s=>s.gravity);
+  useEffect(() => {
+    if (!gravity || !world.cubes.length) return;
+    function unavailable() {
+      useDemolition.setState({gravity:false,status:"Gravity unavailable"});
+    }
+    let worker: Worker;
+    try {
+      worker = new Worker("/support-v1.js",{type:"module"});
+    } catch {
+      unavailable();
+      return;
+    }
+    let timer: ReturnType<typeof setTimeout>;
+    let busy = false;
+    let submitted: CubeStore;
+    function check() {
+      if (busy) return;
+      busy = true;
+      submitted = useCubeStore.getState();
+      const { cells, origin, size } = world.index;
+      const ground = Math.round((size[1]/2-origin[1])/size[1]);
+      const keys = Float64Array.from(cells.keys());
+      useDemolition.setState({status:"Checking supports…"});
+      worker.postMessage({keys,ground},[keys.buffer]);
+    }
+    function schedule() {
+      clearTimeout(timer);
+      timer = setTimeout(check,90);
+    }
+    worker.onerror = unavailable;
+    worker.onmessage = ({data}:MessageEvent<Float64Array>) => {
+      busy = false;
+      if (!useDemolition.getState().gravity) return;
+      if (useCubeStore.getState() !== submitted) return schedule();
+      useDemolition.setState({status:""});
+      if (data.length) {
+        useCubeStore.setState(settle(world,submitted,data,fallTime.value));
+        // All islands were solved together. No extra scan for our own commit.
+        clearTimeout(timer);
+      }
+    };
+    const unsubscribe = useCubeStore.subscribe(schedule);
+    schedule();
+    return () => {
+      clearTimeout(timer);
+      unsubscribe();
+      worker.terminate();
+      if (useDemolition.getState().status==="Checking supports…") useDemolition.setState({status:""});
+    };
+  },[gravity,world]);
 }

@@ -8,6 +8,7 @@ import { ACTIVITY_ICONS } from "./icons";
 import { EXTRA_MODES, MODE_ORDER, MODES } from "./modes";
 import { usePlayground } from "./playground-context";
 import { StageToolbar } from "./StageToolbar";
+import { BlockSettings } from "./BlockSettings";
 
 export function PhoneMenu() {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -28,6 +29,8 @@ export function PhoneMenu() {
         onClick={(e) => { if (e.target === dialog.current) close(); }}>
         <div className="phone-content">
           <header><h2>Playground</h2><button type="button" aria-label="Close menu" onClick={close}><X size={20}/></button></header>
+          <h3>Block settings</h3>
+          <BlockSettings close={close}/>
           <h3>Building</h3>
           {buildings.map((item) => (
             <button type="button" key={item.id} className="phone-building" aria-pressed={item.id === activeId}

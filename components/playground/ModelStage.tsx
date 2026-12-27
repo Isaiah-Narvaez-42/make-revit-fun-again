@@ -19,6 +19,7 @@ import { TouchControls, useTouchScreen } from "./TouchControls";
 import { Layers3, Footprints, Scan } from "lucide-react";
 import { togglePlan, usePlan } from "../minecraft/overhead";
 import { PhoneMenu } from "./PhoneMenu";
+import { DesktopSettings } from "./BlockSettings";
 import { MiniMap } from "./MiniMap";
 import { MODES } from "./modes";
 import { usePlayground } from "./playground-context";
@@ -121,6 +122,7 @@ export function ModelStage() {
           <h2>{config.title}</h2>
         </div>
         <div className="stage-actions">
+          <DesktopSettings />
           <button
             type="button"
             className="round-action"
