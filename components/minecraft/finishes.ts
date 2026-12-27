@@ -11,8 +11,8 @@ export const finishOf = (layer?:string) => finishes[layer ?? ""] ?? 0;
 export const architecturalFinish: MeshStandardMaterial["onBeforeCompile"] = shader => {
   shader.uniforms.fallTime = fallTime;
   shader.uniforms.cutHeight = cutHeight;
-  const vars = "uniform float cutHeight; varying vec3 vSite; varying vec3 vAxis; varying float vFinish;\n";
-  shader.vertexShader = vars + "attribute float finishId; attribute vec2 fall; uniform float fallTime;\n" + shader.vertexShader.replace(
+  const vars = "varying vec3 vLocal; varying vec3 vDemand; uniform float cutHeight; varying vec3 vSite; varying vec3 vAxis; varying float vFinish;\n";
+  shader.vertexShader = vars + "attribute vec4 forceData; attribute vec4 shapeData; attribute float finishId; attribute vec2 fall; uniform float fallTime;\n" + shader.vertexShader.replace(
     "#include <begin_vertex>", `#include <begin_vertex>
     vSite = (modelMatrix * instanceMatrix * vec4(position,1.)).xyz;
     float bottom = instanceMatrix[3].y - abs(position.y)*instanceMatrix[1].y;
@@ -20,6 +20,10 @@ export const architecturalFinish: MeshStandardMaterial["onBeforeCompile"] = shad
       transformed.y -= (vSite.y-cutHeight)/instanceMatrix[1].y;
       vSite.y = cutHeight;
     }
+    vDemand=vec3(forceData.xy,shapeData.w);
+    vLocal=position;
+    transformed.y+=dot(position.xz,forceData.zw);
+    transformed.xyz+=shapeData.xyz;
     float age = max(0., fallTime - fall.y);
     transformed.y += max(0., fall.x - 15.*age*age) / instanceMatrix[1].y;
     vAxis = abs(normal);
@@ -49,6 +53,34 @@ export const architecturalFinish: MeshStandardMaterial["onBeforeCompile"] = shad
     if(f==5.) base = mix(base,vec3(.63,.85,.96),.20+.12*sin(uvSite.y*1.7+uvSite.x*.35));
     if(f==6.) base *= (.92+.16*seed)*(1.-.30*seam);
     diffuseColor.rgb = mix(diffuseColor.rgb,base,fade);
+    if(vDemand.y>1. && vDemand.z<.5){
+      float crack=abs(fract(uvSite.x*4.+.07*sin(uvSite.y*110.)+.15*sin(uvSite.y*36.))-.5);
+      diffuseColor.rgb*=mix(.18,1.,smoothstep(.015,.045,crack));
+    }
+  `).replace("#include <colorspace_fragment>", `#include <colorspace_fragment>
+    if(vDemand.z>.5){
+      float value=vDemand.x;
+      vec3 heat=value<.25?vec3(.18,.53,1.):value<.6?vec3(.13,.83,.52):
+        value<.85?vec3(1.,.86,.21):value<1.?vec3(1.,.54,.12):
+        value<=1.2?vec3(1.,.22,.27):vec3(.77,.37,1.);
+      if(vDemand.z>1.5){
+        float t=sqrt(max(0.,value));
+        heat=mix(vec3(.09,.19,.42),vec3(.08,.88,.85),min(1.,2.*t));
+        heat=mix(heat,vec3(1.,.79,.19),max(0.,2.*t-1.));
+      }
+      if(abs(vDemand.z-4.)<.1) heat=.61+.36*cos(6.283*(value+vec3(0.,.33,.67)));
+      if(vDemand.z>5.5 && value>0. && vDemand.y>0.){
+        float d=floor((vDemand.z-6.)*10.+.5);
+        vec3 dir=d<.5?vec3(0,-1,0):d<1.5?vec3(-1,0,0):d<2.5?vec3(1,0,0):
+          d<3.5?vec3(0,0,-1):d<4.5?vec3(0,0,1):vec3(0,1,0);
+        vec3 point=vLocal/(2.*max(.001,dot(abs(vLocal),vAxis)));
+        float along=dot(point,dir), side=abs(dot(point,cross(vAxis,dir)));
+        if(dot(abs(dir),vAxis)<.1 && along>-.32 && along<.32 &&
+          side<(along<.04?.053:(.32-along)*.85)) heat=vec3(1.);
+      }
+      if(value<0.) heat=vec3(.62,.65,.71);
+      gl_FragColor.rgb=heat*dot(vAxis,vec3(.87,1.,.95));
+    }
   `);
 };
 

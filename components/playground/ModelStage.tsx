@@ -19,7 +19,7 @@ import { TouchControls, useTouchScreen } from "./TouchControls";
 import { Layers3, Footprints, Scan } from "lucide-react";
 import { togglePlan, usePlan } from "../minecraft/overhead";
 import { PhoneMenu } from "./PhoneMenu";
-import { DesktopSettings } from "./BlockSettings";
+import { DemandLegend, DesktopSettings } from "./BlockSettings";
 import { MiniMap } from "./MiniMap";
 import { MODES } from "./modes";
 import { usePlayground } from "./playground-context";
@@ -172,6 +172,7 @@ export function ModelStage() {
           ) : null}
         </MinecraftViewport>
         <BuildingStatus />
+        <DemandLegend />
         {mode==="explore" && <button type="button" className="plan-toggle" aria-pressed={plan}
           aria-label={plan?"Return to walking":"Overhead view"} title={plan?"Return to walking":"Overhead view"}
           onClick={()=>togglePlan(!plan)}>

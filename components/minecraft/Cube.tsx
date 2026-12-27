@@ -1,4 +1,5 @@
-import { useDemolition } from "./demolition";
+import { setDisplay } from "./structural-display";
+import { useDemolition, useAnalysis, materials, type Analysis } from "./demolition";
 import { settle } from "./settle";
 import { StaticShadows } from "../canvas/StaticShadows";
 import { usePlan } from "./overhead";
@@ -240,11 +241,15 @@ export const Cubes = () => {
 
 type World = ReturnType<typeof createSections>;
 
-const Section = memo(function Section({ bricks, size }: { bricks: CubeInstance[]; size: CubeCoords }) {
+const Section = memo(function Section({ bricks, size, index }: { index:VoxelIndex; bricks: CubeInstance[]; size: CubeCoords }) {
   const theme = useSceneTheme();
   const meshRef = useRef<THREE.InstancedMesh>(null);
   const cubes = useMemo(() => cullEnclosed(bricks,size), [bricks,size]);
-  const runs = useMemo(() => renderRuns(cubes,buildVoxelIndex(cubes,size)), [cubes,size]);
+  const {view,gravity,magnify}=useDemolition();
+  const active=gravity || view!==0;
+  const result=useAnalysis(s=>s.result);
+  const runs = useMemo(() => active ? cubes.map((_,start)=>({start,axis:1,low:0,high:0})) :
+    renderRuns(cubes,buildVoxelIndex(cubes,size)), [cubes,size,active]);
   // The instance buffer only ever grows; shrinking it would remount the mesh on
   // every break. `mesh.count` below is what actually hides removed instances.
   const [capacity, setCapacity] = useState(Math.max(runs.length, 1));
@@ -292,6 +297,9 @@ const Section = memo(function Section({ bricks, size }: { bricks: CubeInstance[]
     mesh.computeBoundingSphere();
     if (mesh.boundingSphere) mesh.boundingSphere.radius += maxDrop;
   }, [capacity, cubes, runs, size]);
+  useLayoutEffect(()=>{
+    if(meshRef.current) setDisplay(meshRef.current,index,cubes,active?result:null,view,magnify);
+  },[index,cubes,capacity,result,active,view,magnify]);
 
   return (
       <instancedMesh
@@ -465,7 +473,7 @@ function InstancedCubes({ world, size }: {
   return (
     <>
       <StaticShadows deps={[chunks, fast, plan]} />
-      {Array.from(chunks, ([id, bricks]) => <Section key={id} bricks={bricks} size={size} />)}
+      {Array.from(chunks, ([id, bricks]) => <Section key={id} index={voxelIndex} bricks={bricks} size={size} />)}
       <NearbyColliders world={world} revision={chunks} half={half} />
       {hoverPos && (
         <mesh position={hoverPos} scale={1.02} raycast={() => {}}>
@@ -569,54 +577,83 @@ function NearbyColliders({
 // answer after an edit, a model change, a restore or a disabled toggle.
 function useGravity(world: World) {
   const gravity = useDemolition(s=>s.gravity);
+  const active = useDemolition(s=>s.gravity || s.view!==0);
+  const load = useDemolition(s=>s.load);
+  const damage = useDemolition(s=>s.damage && s.gravity);
   useEffect(() => {
-    if (!gravity || !world.cubes.length) return;
+    if (!active || !world.cubes.length) return;
     function unavailable() {
-      useDemolition.setState({gravity:false,status:"Gravity unavailable"});
+      useDemolition.setState({gravity:false,view:0,damage:false,status:"Gravity unavailable"});
     }
     let worker: Worker;
     try {
-      worker = new Worker("/support-v1.js",{type:"module"});
+      worker = new Worker("/structure-v1.js",{type:"module"});
     } catch {
       unavailable();
       return;
     }
     let timer: ReturnType<typeof setTimeout>;
-    let busy = false;
+    let failure: ReturnType<typeof setTimeout>;
+    let busy = false, internal=false, remaining=5;
     let submitted: CubeStore;
+    let offsets: Int32Array, ids: Uint32Array;
     function check() {
       if (busy) return;
       busy = true;
       submitted = useCubeStore.getState();
       const { cells, origin, size } = world.index;
       const ground = Math.round((size[1]/2-origin[1])/size[1]);
-      const keys = Float64Array.from(cells.keys());
+      const keys = new Float64Array(cells.size);
+      ids=new Uint32Array(cells.size);
+      offsets=new Int32Array(world.cubes.length).fill(-1);
+      const types=new Uint8Array(cells.size);
+      let i=0;
+      cells.forEach((id,key)=>{
+        keys[i]=key;
+        ids[i]=id;
+        offsets[id]=9*i;
+        types[i++]=materials[world.cubes[id].layer ?? ""] ?? 0;
+      });
       useDemolition.setState({status:"Checking supports…"});
-      worker.postMessage({keys,ground},[keys.buffer]);
+      worker.postMessage({keys,ground,types,load,gravity},[keys.buffer,types.buffer]);
     }
     function schedule() {
+      if (!internal) remaining=5;
+      clearTimeout(failure);
       clearTimeout(timer);
-      timer = setTimeout(check,90);
+      timer = setTimeout(check,100);
     }
     worker.onerror = unavailable;
-    worker.onmessage = ({data}:MessageEvent<Float64Array>) => {
+    worker.onmessage = ({data}:MessageEvent<Omit<Analysis,"offsets"> & {moves?:Float64Array}>) => {
       busy = false;
-      if (!useDemolition.getState().gravity) return;
       if (useCubeStore.getState() !== submitted) return schedule();
       useDemolition.setState({status:""});
-      if (data.length) {
-        useCubeStore.setState(settle(world,submitted,data,fallTime.value));
-        // All islands were solved together. No extra scan for our own commit.
-        clearTimeout(timer);
+      if (data.moves) {
+        internal=true;
+        useCubeStore.setState(settle(world,submitted,data.moves,fallTime.value));
+        internal=false;
+        return;
+      }
+      useAnalysis.setState({result:{...data,offsets}});
+      if(damage && data.failures.length && remaining>0){
+        failure=setTimeout(()=>{
+          if(submitted!==useCubeStore.getState() || !useDemolition.getState().damage || !useDemolition.getState().gravity) return;
+          remaining--;
+          internal=true;
+          useCubeStore.setState(maskRemoved(submitted,data.failures.map(i=>world.cubes[ids[i]].position)));
+          internal=false;
+        },750);
       }
     };
     const unsubscribe = useCubeStore.subscribe(schedule);
     schedule();
     return () => {
       clearTimeout(timer);
+      clearTimeout(failure);
       unsubscribe();
       worker.terminate();
+      useAnalysis.setState({result:null});
       if (useDemolition.getState().status==="Checking supports…") useDemolition.setState({status:""});
     };
-  },[gravity,world]);
+  },[active,gravity,damage,load,world]);
 }

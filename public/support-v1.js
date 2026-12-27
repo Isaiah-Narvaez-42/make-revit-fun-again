@@ -4,9 +4,9 @@ const Y = 65536, X = Y * Y, BIAS = Y / 2;
 
 const level = key => Math.floor(key / Y) % Y - BIAS;
 
-export function drops(keys, ground) {
+export function gridFor(keys) {
   const n = keys.length;
-  if (!n) return new Float64Array();
+  if (!n) return {address:keys, lookup:()=>-1, sx:X, sy:Y,minY:0};
   // A padded, flat grid makes a full-building flood cheap. Very sparse
   // imports can span enormous coordinates, so bound grid memory at 48 MiB.
   let minX=Infinity,minY=Infinity,minZ=Infinity,maxX=-Infinity,maxY=-Infinity,maxZ=-Infinity;
@@ -20,14 +20,11 @@ export function drops(keys, ground) {
   const volume=plane*(maxX-minX+3);
   const dense=volume<=12582912;
   const sy=dense ? row : Y, sx=dense ? plane : X;
-  const neighbours=[-sx,sx,-sy,sy,-1,1];
+
   const address=dense ? new Int32Array(n) : keys;
   const grid=dense ? new Int32Array(volume) : null;
   const sparse=new Map();
   const lookup=grid ? k => grid[k]-1 : k => sparse.get(k) ?? -1;
-  const labels = new Int32Array(n);
-  const queue = new Int32Array(n);
-  let tail = 0;
   for (let i=0; i<n; i++) {
     const k=keys[i];
     if (grid) {
@@ -35,6 +32,18 @@ export function drops(keys, ground) {
       address[i]=offset;
       grid[offset]=i+1;
     } else sparse.set(k,i);
+  }
+  return {address,lookup,sx,sy,minY};
+}
+
+export function drops(keys, ground, layout=gridFor(keys)) {
+  const n=keys.length;
+  const {address,lookup,sx,sy,minY}=layout;
+  const neighbours=[-sx,sx,-sy,sy,-1,1];
+  const labels = new Int32Array(n);
+  const queue = new Int32Array(n);
+  let tail = 0;
+  for (let i=0;i<n;i++) {
     if (level(keys[i]) <= ground) {
       labels[i] = 1;
       queue[tail++] = i;

@@ -2385,3 +2385,26 @@ body:has(.model-stage[data-expanded="true"]) { overflow: hidden; }
   color:#444499; background:#eeefff; cursor:pointer;
 }
 .playground .block-buttons button:last-child { color:white; background:#514bc4; flex:1 }
+
+.playground .block-option select {
+  max-width:60%; font:600 16px var(--body); color:#383290; border:1px solid #dad9ee;
+  background:#f4f3ff; border-radius:10px; min-height:40px; padding:0 6px;
+}
+.playground .demand-key {
+  position:absolute; z-index:21; top:calc(var(--edge-t,12px) + 55px); right:var(--edge-r,14px);
+  width:192px; padding:6px 11px 9px; border:1px solid #ffffff36; border-radius:14px;
+  color:#fff; background:#111934ee; box-shadow:0 4px 16px #0b153326;
+  font:600 12px/1.4 var(--body); font-variant-numeric:tabular-nums;
+}
+.playground .demand-key summary { cursor:pointer; padding:5px 0; font-weight:800 }
+.playground .demand-key small { color:#c4d0e9 }
+.playground .demand-bars,.playground .demand-gradient {
+  display:flex; height:8px; border-radius:5px; overflow:hidden; margin:3px 0;
+  background:linear-gradient(90deg,#17306b,#14e0d9 25%,#ffc931);
+}
+.playground .demand-bars i,.playground .demand-bars + div span { flex:1 }
+.playground .demand-labels { display:flex; justify-content:space-between; font-size:11px; margin-bottom:4px }
+@media(max-height:440px) {
+  .playground .demand-key { right:auto; left:var(--edge-l,12px); top:calc(var(--edge-t,8px) + 48px); font-size:11px; line-height:1.15 }
+  .playground .demand-key small { display:none }
+}

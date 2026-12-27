@@ -9,6 +9,7 @@ import { SceneCanvas } from "@/components/canvas/SceneCanvas";
 import { PostFX } from "@/components/canvas/PostFX";
 import { Ground } from "./Ground";
 import { Player } from "./Player";
+import { useDemolition } from "./demolition";
 import { Cubes } from "./Cube";
 import { GestureBuilder } from "./GestureBuilder";
 import { House } from "../world/House";
@@ -100,6 +101,7 @@ export function MinecraftScene({ children }: { children?: ReactNode }) {
   // the gesture store here; the mode covers that case and the three others.
   const mode = useControlMode();
   const fast = useFastMode();
+  const colors=useDemolition(s=>s.view!==0);
   const plan = usePlan(s=>s.open);
   const race = useFloodStore(s=>!s.creative);
   return (
@@ -162,7 +164,7 @@ export function MinecraftScene({ children }: { children?: ReactNode }) {
           expensive thing in the frame. Fast mode drops it entirely — see the
           ⚡ Fast button in ThemeHud. Unmounted rather than disabled so the
           EffectComposer and its render targets are actually freed. */}
-      {plan ? <OverheadCamera /> : !fast && <PostFX />}
+      {plan ? <OverheadCamera /> : !fast && !colors && <PostFX />}
     </>
   );
 }
