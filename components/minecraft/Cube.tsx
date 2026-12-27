@@ -587,14 +587,14 @@ function useGravity(world: World) {
     }
     let worker: Worker;
     try {
-      worker = new Worker("/structure-v1.js",{type:"module"});
+      worker = new Worker("/structure-v1.js?v=2",{type:"module"});
     } catch {
       unavailable();
       return;
     }
     let timer: ReturnType<typeof setTimeout>;
     let failure: ReturnType<typeof setTimeout>;
-    let busy = false, internal=false, remaining=5;
+    let busy = false;
     let submitted: CubeStore;
     let offsets: Int32Array, ids: Uint32Array;
     function check() {
@@ -618,7 +618,6 @@ function useGravity(world: World) {
       worker.postMessage({keys,ground,types,load,gravity},[keys.buffer,types.buffer]);
     }
     function schedule() {
-      if (!internal) remaining=5;
       clearTimeout(failure);
       clearTimeout(timer);
       timer = setTimeout(check,100);
@@ -626,23 +625,22 @@ function useGravity(world: World) {
     worker.onerror = unavailable;
     worker.onmessage = ({data}:MessageEvent<Omit<Analysis,"offsets"> & {moves?:Float64Array}>) => {
       busy = false;
+      const now=useDemolition.getState();
+      if(now.gravity!==gravity || now.load!==load || (now.gravity && now.damage)!==damage) return;
       if (useCubeStore.getState() !== submitted) return schedule();
       useDemolition.setState({status:""});
       if (data.moves) {
-        internal=true;
         useCubeStore.setState(settle(world,submitted,data.moves,fallTime.value));
-        internal=false;
         return;
       }
       useAnalysis.setState({result:{...data,offsets}});
-      if(damage && data.failures.length && remaining>0){
+      // Each wave permanently removes at least one occupied cell. Recheck
+      // after every wave and fall, including when the last support breaks.
+      if(damage && data.failures.length){
         failure=setTimeout(()=>{
           if(submitted!==useCubeStore.getState() || !useDemolition.getState().damage || !useDemolition.getState().gravity) return;
-          remaining--;
-          internal=true;
           useCubeStore.setState(maskRemoved(submitted,data.failures.map(i=>world.cubes[ids[i]].position)));
-          internal=false;
-        },750);
+        },data.peak>2 ? 180 : 400);
       }
     };
     const unsubscribe = useCubeStore.subscribe(schedule);

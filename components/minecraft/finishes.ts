@@ -69,14 +69,18 @@ export const architecturalFinish: MeshStandardMaterial["onBeforeCompile"] = shad
         heat=mix(heat,vec3(1.,.79,.19),max(0.,2.*t-1.));
       }
       if(abs(vDemand.z-4.)<.1) heat=.61+.36*cos(6.283*(value+vec3(0.,.33,.67)));
-      if(vDemand.z>5.5 && value>0. && vDemand.y>0.){
+      // Fade glyphs before the shaft becomes subpixel on distant faces.
+      vec3 localCell=vLocal/(2.*max(.001,dot(abs(vLocal),vAxis)));
+      vec3 footprint=fwidth(localCell);
+      float coverage=1.-smoothstep(.045,.105,max(footprint.x,max(footprint.y,footprint.z)));
+      if(vDemand.z>5.5 && coverage>0. && value>0. && vDemand.y>0.){
         float d=floor((vDemand.z-6.)*10.+.5);
         vec3 dir=d<.5?vec3(0,-1,0):d<1.5?vec3(-1,0,0):d<2.5?vec3(1,0,0):
           d<3.5?vec3(0,0,-1):d<4.5?vec3(0,0,1):vec3(0,1,0);
-        vec3 point=vLocal/(2.*max(.001,dot(abs(vLocal),vAxis)));
+        vec3 point=localCell;
         float along=dot(point,dir), side=abs(dot(point,cross(vAxis,dir)));
         if(dot(abs(dir),vAxis)<.1 && along>-.32 && along<.32 &&
-          side<(along<.04?.053:(.32-along)*.85)) heat=vec3(1.);
+          side<(along<.04?.053:(.32-along)*.85)) heat=mix(heat,vec3(1.),coverage);
       }
       if(value<0.) heat=vec3(.62,.65,.71);
       gl_FragColor.rgb=heat*dot(vAxis,vec3(.87,1.,.95));

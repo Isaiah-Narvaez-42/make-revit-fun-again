@@ -103,8 +103,11 @@ export function analyse(keys,ground,types,load=1,layout=gridFor(keys)) {
   }
   for(let i=0;i<n;i++) if(!depth[i]) values[9*i]=-1;
   failures.sort((a,b)=>values[b*9]-values[a*9]);
+  // Resolve large groups of simultaneous overloads in bounded batches.
+  // Leave marginal paths in place to pick up redistributed loads next pass.
+  const batch=failures.length<=100 ? 8 : Math.min(512,Math.ceil(failures.length/8));
   return {values,total,reaction,peak,maxForce,maxReaction,maxDrift,critical,unsupported:n-tail,
-    overloaded:failures.length,failures:failures.slice(0,8)};
+    overloaded:failures.length,failures:failures.slice(0,batch)};
 }
 
 if(typeof self!=="undefined" && typeof document==="undefined"){

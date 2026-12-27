@@ -24,7 +24,7 @@ export function BlockSettings({close}: {close:()=>void}) {
         <input type="checkbox" role="switch" checked={damage}
           onChange={e=>useDemolition.setState({damage:e.target.checked})}/>
       </label>
-      <p>Overloaded blocks can break immediately, even in an intact model. Up to five waves per edit.</p>
+      <p>Overloaded blocks keep breaking until stable, even in an intact model. Switch off to pause.</p>
     </>}
     <label className="block-option"><span>Color view</span>
       <select value={view} onChange={e=>useDemolition.setState({view:+e.target.value})}>
@@ -89,7 +89,7 @@ export function DesktopSettings() {
 
 const bins=["#2e87ff","#21d485","#ffdb36","#ff8a1f","#ff3845","#c45eff"];
 export function DemandLegend(){
-  const {view,status}=useDemolition();
+  const {view,status,damage,gravity}=useDemolition();
   const r=useAnalysis(s=>s.result);
   if(!view) return null;
   const peak=r && r.critical>=0 ? actions[r.values[r.critical*9+7]] : "";
@@ -103,11 +103,11 @@ export function DemandLegend(){
       <div className="demand-labels"><span>0</span><span>{r && (view===5 ? r.maxDrift.toFixed(3)+" blocks" :
         Math.round(view===3?r.maxReaction:r.maxForce).toLocaleString()+" wt")}</span></div>
       {view===3 && <div>Reaction at dominant base</div>}
-      {view===6 && <div>Arrows follow primary transfer</div>}
+      {view===6 && <div>Zoom in for transfer arrows</div>}
     </>}
     {r && <>
       <div>Peak D/C {r.peak.toFixed(2)} · {peak}</div>
-      <div>{r.overloaded.toLocaleString()} over capacity</div>
+      <div>{r.overloaded.toLocaleString()} over capacity{damage && gravity && r.overloaded>0 ? " · Breaking" : ""}</div>
       {r.unsupported>0 && <div>Gray · {r.unsupported} unsupported</div>}
       <small>Game estimate · {view===5?"before scaling":"relative units"}</small>
     </>}
