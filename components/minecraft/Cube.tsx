@@ -575,7 +575,7 @@ function NearbyColliders({
 
 // Keep support searches off the input/render thread. Never apply an old
 // answer after an edit, a model change, a restore or a disabled toggle.
-function useGravity(world: World) {
+export function useGravity(world: World) {
   const gravity = useDemolition(s=>s.gravity);
   const active = useDemolition(s=>s.gravity || s.view!==0);
   const load = useDemolition(s=>s.load);

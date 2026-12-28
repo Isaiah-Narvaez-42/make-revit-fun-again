@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Make Revit Fun Again</title>
+<style>body{margin:0;background:#f7f7f4;color:#202347;font:16px system-ui} #launch{display:grid;place-content:center;min-height:100dvh;text-align:center} #launch strong{font-size:26px} #launch p{color:#575687}</style>
+</head>
+<body>
+<div id="root"><div id="launch"><strong>Make Revit Fun Again</strong><p>Opening the playground…</p></div></div>
+<script>function failed(){const p=document.querySelector('#launch p');if(p)p.textContent="The game didn’t load. Refresh to try again."}window.addEventListener('error',failed);setTimeout(failed,45000)</script>
+<script type="module" src="./main.jsx"></script>
+</body></html>
